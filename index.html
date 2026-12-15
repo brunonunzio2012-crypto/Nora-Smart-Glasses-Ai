@@ -1130,22 +1130,31 @@
         return;
       }
 
-      // Se una mano sta già afferrando il rettangolo, aggiorna posizione e zoom finché il pinch resta attivo
+      // Helper per leggere la punta del medio (landmark 12, con fallback alla base 9)
+      const getMiddlePoint = (hand) => hand?.[12] || hand?.[9] || null;
+
+      // Se una mano sta già afferrando il rettangolo, aggiorna posizione e zoom riferiti al medio
       if (pinchRect.isGrabbed && landmarksList[pinchRect.grabbedByHandIndex]) {
         const hand = landmarksList[pinchRect.grabbedByHandIndex];
         const thumb = hand[4];
         const indexTip = hand[8];
-        if (thumb && indexTip) {
-          const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
-          // Consente l'azione finché la mano resta in modalità pinch/spread (distanza entro soglia estesa)
-          if (dist <= PINCH_THRESHOLD * 2.8) {
+        const middleTip = getMiddlePoint(hand);
+        if (thumb && indexTip && middleTip) {
+          const pinchDist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
+          // Distanza riferita al medio (media tra distanza medio-pollice e medio-indice)
+          const middleDist =
+            (Math.hypot(middleTip.x - thumb.x, middleTip.y - thumb.y) +
+              Math.hypot(middleTip.x - indexTip.x, middleTip.y - indexTip.y)) *
+            0.5;
+
+          if (pinchDist <= PINCH_THRESHOLD * 2.8) {
             const px = (thumb.x + indexTip.x) * 0.5;
             const py = (thumb.y + indexTip.y) * 0.5;
 
-            // Se la distanza tra indice e pollice aumenta -> zoom (ingrandisce); se si accorcia -> dezoom (restringe)
+            // Zoom/dezoom riferito alla distanza con il medio: se aumenta -> zoom, se si accorcia -> dezoom
             if (pinchRect.lastPinchDist && pinchRect.lastPinchDist > 0.004) {
-              const deltaDist = dist - pinchRect.lastPinchDist;
-              const zoomFactor = 1 + deltaDist * 4.5;
+              const deltaMiddleDist = middleDist - pinchRect.lastPinchDist;
+              const zoomFactor = 1 + deltaMiddleDist * 4.5;
               const clampedZoom = Math.max(0.82, Math.min(1.22, zoomFactor));
 
               const centerX = pinchRect.x + pinchRect.w * 0.5;
@@ -1159,7 +1168,7 @@
               pinchRect.x = centerX - nextW * 0.5;
               pinchRect.y = centerY - nextH * 0.5;
             }
-            pinchRect.lastPinchDist = dist;
+            pinchRect.lastPinchDist = middleDist;
 
             // Mantiene il rettangolo ancorato al punto medio tra pollice e indice durante il movimento
             pinchRect.x = Math.max(0.02, Math.min(0.98 - pinchRect.w, px - pinchRect.w * 0.5));
@@ -1177,6 +1186,7 @@
         const hand = landmarksList[i];
         const thumb = hand[4];
         const indexTip = hand[8];
+        const middleTip = getMiddlePoint(hand);
         if (!thumb || !indexTip) continue;
 
         const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
@@ -1195,7 +1205,11 @@
           pinchRect.grabbedByHandIndex = i;
           pinchRect.offsetX = px - pinchRect.x;
           pinchRect.offsetY = py - pinchRect.y;
-          pinchRect.lastPinchDist = dist;
+          pinchRect.lastPinchDist = middleTip
+            ? (Math.hypot(middleTip.x - thumb.x, middleTip.y - thumb.y) +
+                Math.hypot(middleTip.x - indexTip.x, middleTip.y - indexTip.y)) *
+              0.5
+            : dist;
           break;
         }
       }
@@ -1285,13 +1299,10 @@
           drawingUtils.drawLandmarks(landmarks, {
             color: "#f8fafc",
             lineWidth: perfProfile === "turbo60" ? 1.5 : 2,
-            radius: perfProfile === "turbo60" ? 2.5 : 3.5,
-          });
-        }
-
-        // Evidenzia pollice (4) e indice (8) per rendere visibile il pinch
+        // Evidenzia pollice (4), indice (8) e medio (12) per rendere visibili pinch e riferimento zoom
         const thumb = landmarks[4];
         const indexTip = landmarks[8];
+        const middleTip = landmarks[12];
         if (thumb && indexTip) {
           const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
           const isPinching = dist <= PINCH_THRESHOLD;
@@ -1299,6 +1310,9 @@
           ctx.beginPath();
           ctx.moveTo(thumb.x * canvasW, thumb.y * canvasH);
           ctx.lineTo(indexTip.x * canvasW, indexTip.y * canvasH);
+          if (middleTip) {
+            ctx.lineTo(middleTip.x * canvasW, middleTip.y * canvasH);
+          }
           ctx.lineWidth = isPinching ? 3.5 : 1.5;
           ctx.setLineDash(isPinching ? [] : [5, 5]);
           ctx.strokeStyle = isPinching ? "#facc15" : "rgba(148, 163, 184, 0.65)";
