@@ -576,6 +576,8 @@
         ["SPAZIO", "INVIO", "SVUOTA"],
       ],
       hoveredKey: null,
+      prevHoveredKey: null,
+      prevIndexY: null,
       activeKey: null,
       activeKeyUntil: 0,
       lastPressAt: 0,
@@ -596,7 +598,7 @@
         virtualKeyboard.typedText += key.toLowerCase();
       }
       virtualKeyboard.activeKey = key;
-      virtualKeyboard.activeKeyUntil = performance.now() + 220;
+      virtualKeyboard.activeKeyUntil = performance.now() + 300;
       virtualKeyboard.lastPressAt = performance.now();
     }
 
@@ -649,6 +651,8 @@
     function updateVirtualKeyboardByIndex(landmarksList, canvasW, canvasH) {
       if (!virtualKeyboard.enabled || !landmarksList || landmarksList.length === 0) {
         virtualKeyboard.hoveredKey = null;
+        virtualKeyboard.prevHoveredKey = null;
+        virtualKeyboard.prevIndexY = null;
         return;
       }
 
@@ -660,8 +664,13 @@
       let foundKey = null;
 
       for (const hand of landmarksList) {
+        const thumb = hand?.[4];
         const indexTip = hand?.[8];
         if (!indexTip) continue;
+
+        const isPinchActive =
+          thumb && Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y) <= PINCH_THRESHOLD * 1.15;
+
         const px = indexTip.x * canvasW;
         const py = indexTip.y * canvasH;
 
@@ -671,14 +680,27 @@
 
         if (hit) {
           foundKey = hit.key;
-          if (now - virtualKeyboard.lastPressAt > 420) {
+          const downwardTap =
+            virtualKeyboard.prevIndexY !== null && indexTip.y - virtualKeyboard.prevIndexY > 0.022;
+          const enteredNewKey = virtualKeyboard.prevHoveredKey !== hit.key;
+
+          if (
+            !isPinchActive &&
+            !pinchRect.isGrabbed &&
+            (enteredNewKey || downwardTap) &&
+            now - virtualKeyboard.lastPressAt > 350
+          ) {
             handleVirtualKeyPress(hit.key);
           }
+          virtualKeyboard.prevIndexY = indexTip.y;
           break;
         }
+
+        virtualKeyboard.prevIndexY = indexTip.y;
       }
 
       virtualKeyboard.hoveredKey = foundKey;
+      virtualKeyboard.prevHoveredKey = foundKey;
     }
 
     function drawVirtualKeyboard(targetCtx, canvasW, canvasH) {
@@ -715,12 +737,12 @@
       targetCtx.textAlign = "left";
       targetCtx.textBaseline = "middle";
       targetCtx.fillText(
-        singleLineText ? `${singleLineText}_` : "Tocca i tasti con l'indice o con il mouse...",
+        singleLineText ? `${singleLineText}_` : "Clicca i tasti con l'indice (diventa rosso)...",
         bar.x + 10,
         bar.y + bar.h * 0.5
       );
 
-      // Disegno dei tasti
+      // Disegno dei tasti (rosso quando cliccato, viola quando ci passi sopra con l'indice)
       for (const hb of virtualKeyboard.keyHitboxes) {
         const isPressed = virtualKeyboard.activeKey === hb.key;
         const isHovered = virtualKeyboard.hoveredKey === hb.key;
@@ -728,20 +750,20 @@
         targetCtx.beginPath();
         targetCtx.roundRect(hb.x, hb.y, hb.w, hb.h, 7);
         targetCtx.fillStyle = isPressed
-          ? "rgba(56, 189, 248, 0.55)"
+          ? "rgba(239, 68, 68, 0.45)"
           : isHovered
-          ? "rgba(168, 85, 247, 0.42)"
+          ? "rgba(168, 85, 247, 0.36)"
           : "rgba(30, 41, 59, 0.92)";
         targetCtx.strokeStyle = isPressed
-          ? "#7dd3fc"
+          ? "#ef4444"
           : isHovered
-          ? "#d8b4fe"
+          ? "#c084fc"
           : "rgba(71, 85, 105, 0.7)";
-        targetCtx.lineWidth = isPressed || isHovered ? 2 : 1.2;
+        targetCtx.lineWidth = isPressed || isHovered ? 2.2 : 1.2;
         targetCtx.fill();
         targetCtx.stroke();
 
-        targetCtx.fillStyle = "#f8fafc";
+        targetCtx.fillStyle = isPressed ? "#fecaca" : isHovered ? "#f3e8ff" : "#f8fafc";
         targetCtx.font =
           hb.key.length > 1
             ? "700 11px Inter, system-ui, sans-serif"
