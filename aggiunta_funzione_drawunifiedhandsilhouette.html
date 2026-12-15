@@ -1,0 +1,1970 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediaPipe Hand Landmarker — Studio Interattivo</title>
+  <!-- Caricamento di Tailwind CSS per una UI moderna, scura e responsiva -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Stili personalizzati per slider e scrollbar in modalità scura */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"].studio-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #273043;
+    }
+
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #3b82f6;
+      border: 2px solid #eff6ff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.5);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background: #60a5fa;
+    }
+
+    input[type="range"].studio-slider::-moz-range-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #273043;
+    }
+
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #3b82f6;
+      border: 2px solid #eff6ff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.5);
+    }
+
+    .checkerboard-bg {
+      background-image:
+        linear-gradient(45deg, rgba(255, 255, 255, 0.025) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255, 255, 255, 0.025) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.025) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.025) 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-blue-500/30 selection:text-blue-200">
+
+  <!-- Intestazione principale -->
+  <header class="border-b border-slate-800/90 bg-slate-900/75 backdrop-blur-md sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
+          <!-- Icona SVG mano / landmark -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0" />
+            <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2" />
+            <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8" />
+            <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Hand Landmarker Studio</h1>
+            <span class="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+              MediaPipe Tasks Vision
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400">
+            Rilevamento mani e 21 landmark in tempo reale con verifica HTTPS e diagnostica live
+          </p>
+        </div>
+      </div>
+
+      <!-- Badge stato contesto sicuro / protocollo -->
+      <div id="security-badge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium border bg-slate-800/90 border-slate-700 text-slate-300 self-start sm:self-auto">
+        <span id="security-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="security-text">Verifica protocollo...</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenuto principale -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Banner di stato e avvisi/errori -->
+    <section id="status-banner" role="status" aria-live="polite" class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 transition-colors">
+      <div class="flex items-start sm:items-center gap-3">
+        <div id="status-icon-wrap" class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+          <svg id="status-spinner" class="w-4 h-4 hidden animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+          </svg>
+          <svg id="status-info-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 16v-4" />
+            <path d="M12 8h.01" />
+          </svg>
+        </div>
+        <div>
+          <div id="status-title" class="text-sm font-semibold text-white">Pronto all'avvio</div>
+          <div id="status-message" class="text-xs sm:text-sm text-slate-400">
+            Controllo del contesto sicuro in corso...
+          </div>
+        </div>
+      </div>
+      <div id="status-meta" class="text-xs font-mono text-slate-400 bg-slate-950/70 border border-slate-800/80 px-3 py-1.5 rounded-xl shrink-0">
+        Origine: <span id="origin-readout" class="text-slate-200">—</span>
+      </div>
+    </section>
+
+    <!-- Avviso fallback HTTPS / Contesto non sicuro (visibile solo quando necessario) -->
+    <section id="https-fallback-box" class="hidden rounded-2xl border border-amber-500/40 bg-amber-950/25 p-5 space-y-3">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+        </div>
+        <div class="space-y-1.5">
+          <h2 class="text-base font-semibold text-amber-200">Contesto non sicuro rilevato: la fotocamera può essere bloccata</h2>
+          <p class="text-sm text-amber-100/85 leading-relaxed">
+            I browser moderni consentono l'accesso a <code class="px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-200 font-mono text-xs">navigator.mediaDevices.getUserMedia</code> solo su <strong class="text-white">HTTPS</strong> oppure su <strong class="text-white">localhost</strong> / <strong class="text-white">127.0.0.1</strong>. Se stai aprendo la pagina tramite un indirizzo IP HTTP non sicuro (es. <code class="font-mono text-xs">http://192.168.x.x</code>) o <code class="font-mono text-xs">file://</code>, passa a HTTPS o avvia un server locale su <code class="font-mono text-xs">localhost</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Griglia principale: Viewport Video a piena larghezza -->
+    <div class="grid grid-cols-1 gap-6 items-start">
+
+      <!-- Viewport Flusso Webcam e Canvas Overlay -->
+      <section class="w-full space-y-4">
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/90 overflow-hidden shadow-xl">
+          <!-- Barra superiore del viewport -->
+          <div class="px-4 py-3 border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-2 bg-slate-900">
+            <div class="flex items-center gap-2">
+              <span id="live-indicator" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Viewport Webcam & Landmark</span>
+              <span id="camera-facing-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                Posteriore (Telefono)
+              </span>
+            </div>
+            <div class="flex items-center gap-2 text-xs font-mono text-slate-400">
+              <span id="resolution-pill" class="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700/80">
+                — × —
+              </span>
+              <button id="switch-camera-btn" type="button" class="px-2.5 py-1 rounded-lg bg-blue-950/80 hover:bg-blue-900/80 text-blue-200 border border-blue-500/40 transition cursor-pointer" title="Passa tra fotocamera posteriore (telefono) e anteriore (selfie)">
+                Cambia cam
+              </button>
+              <button id="mirror-btn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer" title="Specchia orizzontalmente video e canvas">
+                Specchia: OFF
+              </button>
+            </div>
+          </div>
+
+          <!-- Area video + canvas sovrapposto -->
+          <div id="stage-frame" class="relative w-full aspect-video max-h-[75vh] bg-slate-950 checkerboard-bg flex items-center justify-center overflow-hidden">
+            <video id="video" autoplay playsinline muted class="w-full h-full object-contain transition-transform duration-200"></video>
+            <img id="static-image" alt="Anteprima immagine mano" class="hidden w-full h-full object-contain" />
+            <canvas id="canvas" class="absolute inset-0 w-full h-full object-contain pointer-events-none transition-transform duration-200"></canvas>
+
+            <!-- Overlay placeholder quando la fotocamera è spenta o in errore -->
+            <div id="stage-placeholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950/85 backdrop-blur-xs">
+              <div class="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400 mb-3">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M23 7l-7 5 7 5V7z" />
+                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                </svg>
+              </div>
+              <p id="placeholder-title" class="text-sm sm:text-base font-semibold text-slate-200">Fotocamera non attiva</p>
+              <p id="placeholder-desc" class="text-xs sm:text-sm text-slate-400 max-w-md mt-1">
+                Premi <strong class="text-slate-200">Avvia fotocamera</strong>, carica una foto oppure prova la <strong class="text-slate-200">Sagoma demo</strong> per visualizzare la mano con contorno blu notte e riempimento blu chiaro.
+              </p>
+            </div>
+          </div>
+
+          <!-- Controlli principali Avvia / Ferma / Immagine / Demo -->
+          <div class="p-4 bg-slate-900/95 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button id="start-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-blue-600/20 transition cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="6 4 20 12 6 20 6 4" />
+                </svg>
+                <span>Avvia fotocamera</span>
+              </button>
+
+              <button id="stop-btn" type="button" disabled class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-750 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 border border-slate-700 font-semibold text-sm transition cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <rect x="5" y="5" width="14" height="14" rx="2" />
+                </svg>
+                <span>Ferma</span>
+              </button>
+
+              <button id="snap-btn" type="button" disabled class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/75 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-200 border border-emerald-500/40 font-medium text-xs sm:text-sm transition cursor-pointer" title="Scatta una foto con la silhouette disegnata">
+                <svg class="w-4 h-4 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                  <circle cx="12" cy="13" r="4" />
+                </svg>
+                <span>Scatta</span>
+              </button>
+
+              <button id="perf-profile-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-indigo-950/70 hover:bg-indigo-900/70 text-indigo-200 border border-indigo-500/40 font-medium text-xs sm:text-sm transition cursor-pointer" title="Passa tra qualità HD (1280x720) e profilo 60 FPS (640x480 + canvas leggero)">
+                <span id="perf-profile-label">Profilo: Qualità</span>
+              </button>
+
+              <label for="image-upload" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium text-xs sm:text-sm transition cursor-pointer">
+                <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <polyline points="21 15 16 10 5 21" />
+                </svg>
+                <span>Carica immagine</span>
+                <input id="image-upload" type="file" accept="image/*" class="hidden" />
+              </label>
+
+              <button id="demo-hand-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-sky-950/70 hover:bg-sky-900/70 text-sky-200 border border-sky-500/40 font-medium text-xs sm:text-sm transition cursor-pointer">
+                <span>Sagoma demo</span>
+              </button>
+            </div>
+
+            <div class="text-xs text-slate-400 flex items-center gap-3 font-mono">
+              <button id="reset-rect-btn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer" title="Riporta il rettangolo interattivo al centro">
+                Centra rettangolo
+              </button>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full border-2 border-[#0b1d51] bg-[rgba(56,189,248,0.45)] inline-block"></span>
+                <span>Silhouette Blu</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Selettore compatto Stile di Disegno -->
+          <div class="px-4 py-3 bg-slate-950/60 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium text-slate-300">Stile disegno:</span>
+              <span id="draw-style-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                Silhouette Blu
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <button type="button" data-style="silhouette" class="style-toggle-btn px-3 py-1.5 rounded-xl border border-sky-500/50 bg-sky-500/20 text-sky-200 font-semibold transition cursor-pointer">
+                Silhouette
+              </button>
+              <button type="button" data-style="hybrid" class="style-toggle-btn px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 font-medium transition cursor-pointer">
+                Silhouette + Punti
+              </button>
+              <button type="button" data-style="skeleton" class="style-toggle-btn px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 font-medium transition cursor-pointer">
+                Solo Scheletro
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scheda diagnostica mani rilevate (nascosta) -->
+        <div class="hidden rounded-2xl border border-slate-800 bg-slate-900/90 p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+              Dettaglio Mani Rilevate (Handedness & Confidenza)
+            </h2>
+            <span id="hands-count-badge" class="text-xs font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+              0 mani
+            </span>
+          </div>
+
+          <div id="hands-detail-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="rounded-xl border border-dashed border-slate-800 bg-slate-950/50 p-4 text-xs text-slate-400 col-span-full text-center">
+              Nessuna mano rilevata al momento. Avvia la fotocamera e mostra una o più mani all'inquadratura.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pannelli Parametri e Diagnostica (nascosti, valori fissi predefiniti) -->
+      <aside class="hidden space-y-6">
+
+        <!-- Pannello Slider Parametri -->
+        <section class="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 space-y-5 shadow-xl">
+          <div class="border-b border-slate-800 pb-3">
+            <h2 class="text-base font-semibold text-white">Parametri HandLandmarker</h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Regola il numero massimo di mani e le soglie di confidenza in tempo reale.
+            </p>
+          </div>
+
+          <!-- Slider 1: Numero massimo mani -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-sm">
+              <label for="num-hands" class="font-medium text-slate-200">Numero massimo di mani</label>
+              <span id="num-hands-val" class="font-mono text-xs px-2.5 py-0.5 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/30 font-semibold">
+                2
+              </span>
+            </div>
+            <input id="num-hands" type="range" min="1" max="4" step="1" value="2" class="w-full studio-slider" />
+            <div class="flex justify-between text-[11px] font-mono text-slate-500">
+              <span>1</span><span>2</span><span>3</span><span>4</span>
+            </div>
+          </div>
+
+          <!-- Slider 2: Min Hand Detection Confidence -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-sm">
+              <label for="det-conf" class="font-medium text-slate-200">Min Detection Confidence</label>
+              <span id="det-conf-val" class="font-mono text-xs px-2.5 py-0.5 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/30 font-semibold">
+                0.5
+              </span>
+            </div>
+            <input id="det-conf" type="range" min="0.1" max="0.9" step="0.05" value="0.5" class="w-full studio-slider" />
+            <p class="text-[11px] text-slate-400">Soglia minima per considerare valida la rilevazione iniziale di una mano.</p>
+          </div>
+
+          <!-- Slider 3: Min Hand Presence Confidence -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-sm">
+              <label for="pres-conf" class="font-medium text-slate-200">Min Presence Confidence</label>
+              <span id="pres-conf-val" class="font-mono text-xs px-2.5 py-0.5 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/30 font-semibold">
+                0.5
+              </span>
+            </div>
+            <input id="pres-conf" type="range" min="0.1" max="0.9" step="0.05" value="0.5" class="w-full studio-slider" />
+            <p class="text-[11px] text-slate-400">Soglia per stimare la presenza dei landmark della mano nel riquadro.</p>
+          </div>
+
+          <!-- Slider 4: Min Tracking Confidence -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-sm">
+              <label for="track-conf" class="font-medium text-slate-200">Min Tracking Confidence</label>
+              <span id="track-conf-val" class="font-mono text-xs px-2.5 py-0.5 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/30 font-semibold">
+                0.5
+              </span>
+            </div>
+            <input id="track-conf" type="range" min="0.1" max="0.9" step="0.05" value="0.5" class="w-full studio-slider" />
+            <p class="text-[11px] text-slate-400">Soglia per mantenere il tracciamento tra un frame e il successivo.</p>
+          </div>
+
+          <!-- Selettore Stile di Disegno -->
+          <div class="pt-3 border-t border-slate-800 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium text-slate-200">Stile di disegno sul canvas</span>
+              <span id="draw-style-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                Silhouette Blu
+              </span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs">
+              <button type="button" data-style="silhouette" class="style-toggle-btn px-2.5 py-2 rounded-xl border border-sky-500/50 bg-sky-500/20 text-sky-200 font-semibold transition cursor-pointer">
+                Silhouette
+              </button>
+              <button type="button" data-style="hybrid" class="style-toggle-btn px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 font-medium transition cursor-pointer">
+                Silhouette + Punti
+              </button>
+              <button type="button" data-style="skeleton" class="style-toggle-btn px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 font-medium transition cursor-pointer">
+                Solo Scheletro
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400">
+              Contorno esterno <code class="text-slate-300">#0b1d51</code> e riempimento interno uniforme <code class="text-sky-300">rgba(56, 189, 248, 0.35)</code>.
+            </p>
+          <!-- Selettore Stile di Disegno (spostato nella barra del viewport) -->
+        </section>
+
+        <!-- Pannello Diagnostica & Telemetria -->
+        <section class="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 space-y-4 shadow-xl">
+          <div class="border-b border-slate-800 pb-3 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-semibold text-white">Diagnostica & Stato Frame</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Telemetria in tempo reale di stream, modello e inferenza.</p>
+            </div>
+            <span id="model-state-badge" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+              Modello: Non caricato
+            </span>
+          </div>
+
+          <dl class="grid grid-cols-2 gap-3 text-xs">
+            <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-3">
+              <dt class="text-slate-400">Mani rilevate</dt>
+              <dd id="diag-hands-count" class="text-base font-mono font-bold text-white mt-1">0</dd>
+            </div>
+
+            <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-3">
+              <dt class="text-slate-400">Stato frame / rilevamento</dt>
+              <dd id="diag-frame-status" class="text-sm font-mono font-semibold text-slate-300 mt-1.5 truncate">Inattivo</dd>
+            </div>
+
+            <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-3">
+              <dt class="text-slate-400">Risoluzione stream</dt>
+              <dd id="diag-resolution" class="text-sm font-mono font-semibold text-slate-200 mt-1.5">— × —</dd>
+            </div>
+
+            <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-3">
+              <dt class="text-slate-400">Contesto Sicuro (HTTPS)</dt>
+              <dd id="diag-secure-context" class="text-sm font-mono font-semibold mt-1.5">—</dd>
+            </div>
+
+            <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-3 col-span-2 flex items-center justify-between">
+              <dt class="text-slate-400">FPS / Tempo inferenza medio</dt>
+              <dd id="diag-perf" class="text-xs font-mono font-semibold text-blue-300">0 FPS · 0.0 ms</dd>
+            </div>
+          </dl>
+
+          <!-- Log diagnostico compatto -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-300">Log diagnostico</span>
+              <button id="clear-log-btn" type="button" class="text-[11px] text-slate-400 hover:text-slate-200 transition cursor-pointer">
+                Pulisci
+              </button>
+            </div>
+            <div id="diagnostic-log" class="h-28 overflow-y-auto rounded-xl bg-slate-950 border border-slate-800/90 p-2.5 font-mono text-[11px] text-slate-400 space-y-1">
+              <div>[avvio] Applicazione inizializzata.</div>
+            </div>
+          </div>
+        </section>
+
+      </aside>
+    </div>
+  </main>
+
+  <!-- Logica applicazione con MediaPipe Tasks Vision -->
+  <script type="module">
+    import {
+      FilesetResolver,
+      HandLandmarker,
+      DrawingUtils,
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
+
+    // URL ufficiali per runtime WASM e modello HandLandmarker
+    const WASM_ASSETS_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm";
+    const MODEL_ASSET_URL =
+      "https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full/resolve/main/hand_landmarker.task";
+
+    const DEFAULT_OPTIONS = {
+      numHands: 2,
+      minHandDetectionConfidence: 0.5,
+      minHandPresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5,
+    };
+
+    // Riferimenti elementi DOM
+    const els = {
+      securityBadge: document.getElementById("security-badge"),
+      securityDot: document.getElementById("security-dot"),
+      securityText: document.getElementById("security-text"),
+      originReadout: document.getElementById("origin-readout"),
+      httpsFallbackBox: document.getElementById("https-fallback-box"),
+
+      statusBanner: document.getElementById("status-banner"),
+      statusIconWrap: document.getElementById("status-icon-wrap"),
+      statusSpinner: document.getElementById("status-spinner"),
+      statusInfoIcon: document.getElementById("status-info-icon"),
+      statusTitle: document.getElementById("status-title"),
+      statusMessage: document.getElementById("status-message"),
+
+      liveIndicator: document.getElementById("live-indicator"),
+      resolutionPill: document.getElementById("resolution-pill"),
+      cameraFacingBadge: document.getElementById("camera-facing-badge"),
+      switchCameraBtn: document.getElementById("switch-camera-btn"),
+      stageFrame: document.getElementById("stage-frame"),
+      mirrorBtn: document.getElementById("mirror-btn"),
+      video: document.getElementById("video"),
+      staticImage: document.getElementById("static-image"),
+      canvas: document.getElementById("canvas"),
+      stagePlaceholder: document.getElementById("stage-placeholder"),
+      placeholderTitle: document.getElementById("placeholder-title"),
+      placeholderDesc: document.getElementById("placeholder-desc"),
+
+      startBtn: document.getElementById("start-btn"),
+      stopBtn: document.getElementById("stop-btn"),
+      snapBtn: document.getElementById("snap-btn"),
+      resetRectBtn: document.getElementById("reset-rect-btn"),
+      imageUpload: document.getElementById("image-upload"),
+      demoHandBtn: document.getElementById("demo-hand-btn"),
+      drawStyleBadge: document.getElementById("draw-style-badge"),
+      styleToggleBtns: document.querySelectorAll(".style-toggle-btn"),
+      perfProfileBtn: document.getElementById("perf-profile-btn"),
+      perfProfileLabel: document.getElementById("perf-profile-label"),
+
+      numHandsInput: document.getElementById("num-hands"),
+      detConfInput: document.getElementById("det-conf"),
+      presConfInput: document.getElementById("pres-conf"),
+      trackConfInput: document.getElementById("track-conf"),
+
+      numHandsVal: document.getElementById("num-hands-val"),
+      detConfVal: document.getElementById("det-conf-val"),
+      presConfVal: document.getElementById("pres-conf-val"),
+      trackConfVal: document.getElementById("track-conf-val"),
+
+      modelStateBadge: document.getElementById("model-state-badge"),
+      diagHandsCount: document.getElementById("diag-hands-count"),
+      diagFrameStatus: document.getElementById("diag-frame-status"),
+      diagResolution: document.getElementById("diag-resolution"),
+      diagSecureContext: document.getElementById("diag-secure-context"),
+      diagPerf: document.getElementById("diag-perf"),
+
+      handsCountBadge: document.getElementById("hands-count-badge"),
+      handsDetailList: document.getElementById("hands-detail-list"),
+
+      diagnosticLog: document.getElementById("diagnostic-log"),
+      clearLogBtn: document.getElementById("clear-log-btn"),
+    };
+
+    const ctx = els.canvas.getContext("2d");
+    // Canvas offscreen per comporre la silhouette uniforme senza sovrapposizioni interne
+    const silhouetteLayer = document.createElement("canvas");
+    const silhouetteCtx = silhouetteLayer.getContext("2d");
+
+    // Colori richiesti per la silhouette della mano
+    const HAND_OUTLINE_COLOR = "#0b1d51";
+    const HAND_FILL_COLOR = "rgba(56, 189, 248, 0.35)";
+
+    // Stato applicativo
+    let handLandmarker = null;
+    let currentRunningMode = "VIDEO";
+    let drawingUtils = null;
+    let mediaStream = null;
+    let rafId = null;
+    let lastVideoTime = -1;
+    let isRunning = false;
+    // Modalità fotocamera telefono: "environment" (posteriore) oppure "user" (anteriore/selfie)
+    let cameraFacingMode = "environment";
+    let isMirrored = false;
+    let isInitializingModel = false;
+    let drawStyle = "silhouette"; // "silhouette" | "hybrid" | "skeleton"
+    let perfProfile = "quality"; // "quality" | "turbo60"
+    let activeStaticMode = null; // null | "image" | "demo"
+    let lastStaticLandmarks = null;
+    let lastDetailsRenderTime = 0;
+
+    function appendLog(message, level = "info") {
+      if (!els.diagnosticLog) return;
+      const now = new Date().toLocaleTimeString("it-IT", { hour12: false });
+      const line = document.createElement("div");
+      const colorClass =
+        level === "error"
+          ? "text-rose-400"
+          : level === "warn"
+            ? "text-amber-300"
+            : level === "success"
+              ? "text-emerald-300"
+              : "text-slate-400";
+      line.className = colorClass;
+      line.textContent = `[${now}] [${level.toUpperCase()}] ${message}`;
+      els.diagnosticLog.appendChild(line);
+      els.diagnosticLog.scrollTop = els.diagnosticLog.scrollHeight;
+    }
+
+    function setStatus(title, message, tone = "info", loading = false) {
+      if (els.statusTitle) els.statusTitle.textContent = title;
+      if (els.statusMessage) els.statusMessage.textContent = message;
+      if (els.statusSpinner) els.statusSpinner.classList.toggle("hidden", !loading);
+      if (els.statusInfoIcon) els.statusInfoIcon.classList.toggle("hidden", loading);
+
+      const toneClasses = {
+        info: "rounded-2xl border border-slate-800 bg-slate-900/90 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 transition-colors",
+        success:
+          "rounded-2xl border border-emerald-500/40 bg-emerald-950/25 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 transition-colors",
+        warn: "rounded-2xl border border-amber-500/40 bg-amber-950/25 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 transition-colors",
+        error:
+          "rounded-2xl border border-rose-500/40 bg-rose-950/30 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 transition-colors",
+      };
+      if (els.statusBanner) {
+        els.statusBanner.className = toneClasses[tone] || toneClasses.info;
+      }
+    }
+
+    function checkSecureContextAndCapabilities() {
+      const isSecure = Boolean(window.isSecureContext);
+      const hasMediaDevices = Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function");
+
+      if (els.originReadout) {
+        els.originReadout.textContent = window.location.origin || window.location.protocol || "—";
+      }
+      if (els.diagSecureContext) {
+        els.diagSecureContext.textContent = isSecure ? "Sì (Sicuro)" : "No (Non sicuro)";
+        els.diagSecureContext.className = isSecure
+          ? "text-sm font-mono font-semibold text-emerald-400 mt-1.5"
+          : "text-sm font-mono font-semibold text-amber-300 mt-1.5";
+      }
+      if (els.securityDot && els.securityText) {
+        if (isSecure) {
+          els.securityDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+          els.securityText.textContent = "Contesto sicuro (HTTPS / localhost)";
+        } else {
+          els.securityDot.className = "w-2 h-2 rounded-full bg-amber-400";
+          els.securityText.textContent = "Contesto non sicuro";
+        }
+      }
+      if (els.httpsFallbackBox) {
+        els.httpsFallbackBox.classList.toggle("hidden", isSecure);
+      }
+
+      if (!hasMediaDevices) {
+        setStatus(
+          "API fotocamera non disponibile",
+          "Questo browser non espone navigator.mediaDevices.getUserMedia.",
+          "error"
+        );
+        if (els.startBtn) els.startBtn.disabled = true;
+      } else if (!isSecure) {
+        setStatus(
+          "Contesto non sicuro (HTTPS richiesto)",
+          "Apri la pagina su HTTPS oppure localhost per consentire l'accesso alla fotocamera.",
+          "warn"
+        );
+      } else {
+        setStatus(
+          "Pronto all'avvio",
+          "Premi Avvia fotocamera, carica un'immagine oppure usa Sagoma demo.",
+          "info"
+        );
+      }
+
+      return { isSecure, hasMediaDevices };
+    }
+
+    function getCurrentOptions() {
+      const numHands = els.numHandsInput ? parseInt(els.numHandsInput.value, 10) : DEFAULT_OPTIONS.numHands;
+      const minHandDetectionConfidence = els.detConfInput
+        ? parseFloat(els.detConfInput.value)
+        : DEFAULT_OPTIONS.minHandDetectionConfidence;
+      const minHandPresenceConfidence = els.presConfInput
+        ? parseFloat(els.presConfInput.value)
+        : DEFAULT_OPTIONS.minHandPresenceConfidence;
+      const minTrackingConfidence = els.trackConfInput
+        ? parseFloat(els.trackConfInput.value)
+        : DEFAULT_OPTIONS.minTrackingConfidence;
+
+      return {
+        numHands: Number.isFinite(numHands) ? numHands : DEFAULT_OPTIONS.numHands,
+        minHandDetectionConfidence: Number.isFinite(minHandDetectionConfidence)
+          ? minHandDetectionConfidence
+          : DEFAULT_OPTIONS.minHandDetectionConfidence,
+        minHandPresenceConfidence: Number.isFinite(minHandPresenceConfidence)
+          ? minHandPresenceConfidence
+          : DEFAULT_OPTIONS.minHandPresenceConfidence,
+        minTrackingConfidence: Number.isFinite(minTrackingConfidence)
+          ? minTrackingConfidence
+          : DEFAULT_OPTIONS.minTrackingConfidence,
+      };
+    }
+
+    async function syncAndApplyOptions() {
+      const opts = getCurrentOptions();
+      if (els.numHandsVal) els.numHandsVal.textContent = String(opts.numHands);
+      if (els.detConfVal) els.detConfVal.textContent = String(opts.minHandDetectionConfidence);
+      if (els.presConfVal) els.presConfVal.textContent = String(opts.minHandPresenceConfidence);
+      if (els.trackConfVal) els.trackConfVal.textContent = String(opts.minTrackingConfidence);
+
+      if (handLandmarker && typeof handLandmarker.setOptions === "function") {
+        try {
+          await handLandmarker.setOptions(opts);
+        } catch (err) {
+          appendLog(`Errore aggiornamento opzioni modello: ${err?.message || err}`, "error");
+        }
+      }
+    }
+
+    async function ensureHandLandmarkerLoaded(targetRunningMode = "VIDEO") {
+      if (isInitializingModel) return handLandmarker;
+
+      if (handLandmarker && currentRunningMode !== targetRunningMode && typeof handLandmarker.setOptions === "function") {
+        await handLandmarker.setOptions({ runningMode: targetRunningMode });
+        currentRunningMode = targetRunningMode;
+        return handLandmarker;
+      }
+
+      if (handLandmarker) {
+        return handLandmarker;
+      }
+
+      isInitializingModel = true;
+      try {
+        if (els.modelStateBadge) {
+          els.modelStateBadge.textContent = "Modello: Caricamento...";
+        }
+        setStatus(
+          "Caricamento modello HandLandmarker...",
+          "Inizializzazione runtime WASM e download del modello MediaPipe in corso.",
+          "info",
+          true
+        );
+        appendLog("Inizializzazione FilesetResolver e HandLandmarker...");
+
+        const vision = await FilesetResolver.forVisionTasks(WASM_ASSETS_URL);
+        const opts = getCurrentOptions();
+
+        handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: MODEL_ASSET_URL,
+            delegate: "GPU",
+          },
+          runningMode: targetRunningMode,
+          ...opts,
+        });
+
+        currentRunningMode = targetRunningMode;
+        if (!drawingUtils && ctx) {
+          drawingUtils = new DrawingUtils(ctx);
+        }
+        if (els.modelStateBadge) {
+          els.modelStateBadge.textContent = "Modello: Pronto";
+          els.modelStateBadge.className =
+            "text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+        }
+        appendLog("Modello HandLandmarker caricato con successo.", "success");
+        return handLandmarker;
+      } catch (err) {
+        if (els.modelStateBadge) {
+          els.modelStateBadge.textContent = "Modello: Errore";
+          els.modelStateBadge.className =
+            "text-[11px] font-mono px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30";
+        }
+        appendLog(`Errore caricamento modello: ${err?.message || err}`, "error");
+        setStatus(
+          "Errore caricamento modello",
+          err?.message || "Impossibile inizializzare MediaPipe HandLandmarker.",
+          "error"
+        );
+        return null;
+      } finally {
+        isInitializingModel = false;
+      }
+    }
+
+    // Stato del rettangolo interattivo trascinabile tramite pinch pollice (4) + indice (8)
+    const interactiveRect = {
+      x: 0.34, // coordinate normalizzate [0..1] rispetto al canvas
+      y: 0.34,
+      w: 0.32,
+      h: 0.24,
+      isPinching: false,
+      isGrabbed: false,
+      grabbedByHandIdx: -1,
+      offsetX: 0,
+      offsetY: 0,
+      pointerDragging: false,
+      pointerOffsetX: 0,
+      pointerOffsetY: 0,
+    };
+
+    // Gestore errori globale per registrare eventuali eccezioni non catturate nel log diagnostico
+    window.addEventListener("error", (event) => {
+      const msg = event?.message || "Errore sconosciuto";
+      appendLog(`[GLOBAL] ${msg}`, "error");
+    });
+
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event?.reason?.message || event?.reason || "Promise rifiutata";
+      appendLog(`[PROMISE] ${reason}`, "error");
+    });
+
+    // Metriche prestazioni
+    let frameCountForFps = 0;
+    let lastFpsTimestamp = performance.now();
+    let currentFps = 0;
+    let inferenceTimeSum = 0;
+    let inferenceSamples = 0;
+    let lastAvgInferenceMs = 0;
+
+    /**
+     * Disegna una silhouette unificata della mano su un layer offscreen per evitare
+     * sovrapposizioni interne tra palmo e falangi, applicando poi bordo blu notte
+     * (#0b1d51) e riempimento blu chiaro semitrasparente (rgba(56, 189, 248, 0.35)).
+     */
+    function drawUnifiedHandSilhouette(targetCtx, landmarks, canvasW, canvasH) {
+      if (!targetCtx || !silhouetteCtx || !Array.isArray(landmarks) || landmarks.length < 21) {
+        return;
+      }
+      if (!canvasW || !canvasH) return;
+
+      const scaleFactor = perfProfile === "turbo60" ? 0.5 : 1;
+      const layerW = Math.max(1, Math.round(canvasW * scaleFactor));
+      const layerH = Math.max(1, Math.round(canvasH * scaleFactor));
+
+      if (silhouetteLayer.width !== layerW || silhouetteLayer.height !== layerH) {
+        silhouetteLayer.width = layerW;
+        silhouetteLayer.height = layerH;
+      }
+
+      silhouetteCtx.clearRect(0, 0, layerW, layerH);
+      silhouetteCtx.save();
+      silhouetteCtx.scale(scaleFactor, scaleFactor);
+
+      const toPx = (pt) => ({
+        x: toCanvasNormX(pt.x) * canvasW,
+        y: pt.y * canvasH,
+      });
+
+      const pts = landmarks.map(toPx);
+      const wrist = pts[0];
+      const indexMcp = pts[5];
+      const middleMcp = pts[9];
+      const ringMcp = pts[13];
+      const pinkyMcp = pts[17];
+
+      const palmSpan = Math.max(
+        18,
+        Math.hypot(indexMcp.x - pinkyMcp.x, indexMcp.y - pinkyMcp.y),
+        Math.hypot(middleMcp.x - wrist.x, middleMcp.y - wrist.y) * 0.55
+      );
+
+      const fingers = [
+        [1, 2, 3, 4],
+        [5, 6, 7, 8],
+        [9, 10, 11, 12],
+        [13, 14, 15, 16],
+        [17, 18, 19, 20],
+      ];
+
+      // 1. Forma unita opaca su offscreen (palmo + dita)
+      silhouetteCtx.fillStyle = "#ffffff";
+      silhouetteCtx.lineJoin = "round";
+      silhouetteCtx.lineCap = "round";
+
+      // Poligono arrotondato del palmo
+      const palmPoints = [wrist, pts[2], indexMcp, middleMcp, ringMcp, pinkyMcp];
+      silhouetteCtx.beginPath();
+      palmPoints.forEach((p, idx) => {
+        if (idx === 0) silhouetteCtx.moveTo(p.x, p.y);
+        else silhouetteCtx.lineTo(p.x, p.y);
+      });
+      silhouetteCtx.closePath();
+      silhouetteCtx.lineWidth = Math.max(12, palmSpan * 0.34);
+      silhouetteCtx.strokeStyle = "#ffffff";
+      silhouetteCtx.stroke();
+      silhouetteCtx.fill();
+
+      // Capsule rastremate per ciascun dito
+      fingers.forEach((chain, fingerIdx) => {
+        const isThumb = fingerIdx === 0;
+        const baseRadius = isThumb
+          ? Math.max(8, palmSpan * 0.145)
+          : Math.max(7, palmSpan * (0.125 - fingerIdx * 0.008));
+
+        for (let i = 0; i < chain.length - 1; i++) {
+          const a = pts[chain[i]];
+          const b = pts[chain[i + 1]];
+          const t0 = i / (chain.length - 1);
+          const t1 = (i + 1) / (chain.length - 1);
+          const r0 = baseRadius * (1 - t0 * 0.28);
+          const r1 = baseRadius * (1 - t1 * 0.36);
+
+          silhouetteCtx.beginPath();
+          silhouetteCtx.moveTo(a.x, a.y);
+          silhouetteCtx.lineTo(b.x, b.y);
+          silhouetteCtx.lineWidth = (r0 + r1);
+          silhouetteCtx.strokeStyle = "#ffffff";
+          silhouetteCtx.stroke();
+
+          silhouetteCtx.beginPath();
+          silhouetteCtx.arc(b.x, b.y, r1 * 0.5, 0, Math.PI * 2);
+          silhouetteCtx.fill();
+        }
+      });
+
+      // 2. Contorno esterno blu notte (#0b1d51) con interno ritagliato
+      const outlineWidth = Math.max(4, palmSpan * 0.055) / scaleFactor;
+      silhouetteCtx.globalCompositeOperation = "source-over";
+      silhouetteCtx.strokeStyle = HAND_OUTLINE_COLOR;
+      silhouetteCtx.lineWidth = outlineWidth * 2 * scaleFactor;
+      silhouetteCtx.lineJoin = "round";
+      silhouetteCtx.lineCap = "round";
+
+      // Ricalca perimetro esterno usando una passata di dilatazione tramite shadow/stroke
+      const outlineCanvas = document.createElement("canvas");
+      outlineCanvas.width = layerW;
+      outlineCanvas.height = layerH;
+      const oCtx = outlineCanvas.getContext("2d");
+      if (oCtx) {
+        oCtx.drawImage(silhouetteLayer, 0, 0);
+        oCtx.globalCompositeOperation = "source-in";
+        oCtx.fillStyle = HAND_OUTLINE_COLOR;
+        oCtx.fillRect(0, 0, layerW, layerH);
+
+        // Ritaglia l'interno della sagoma originale così resta solo il bordo esterno
+        silhouetteCtx.save();
+        silhouetteCtx.setTransform(1, 0, 0, 1, 0, 0);
+        silhouetteCtx.globalCompositeOperation = "destination-out";
+        silhouetteCtx.drawImage(outlineCanvas, 0, 0);
+        silhouetteCtx.restore();
+      }
+
+      silhouetteCtx.restore();
+
+      // Disegna riempimento interno uniforme blu chiaro semitrasparente
+      targetCtx.save();
+      targetCtx.drawImage(silhouetteLayer, 0, 0, canvasW, canvasH);
+
+      // Riempi l'interno con il colore semitrasparente richiesto
+      const fillCanvas = document.createElement("canvas");
+      fillCanvas.width = layerW;
+      fillCanvas.height = layerH;
+      const fCtx = fillCanvas.getContext("2d");
+      if (fCtx) {
+        fCtx.save();
+        fCtx.scale(scaleFactor, scaleFactor);
+        fCtx.fillStyle = HAND_FILL_COLOR;
+        fCtx.lineJoin = "round";
+        fCtx.lineCap = "round";
+
+        palmPoints.forEach((p, idx) => {
+          if (idx === 0) {
+            fCtx.beginPath();
+            fCtx.moveTo(p.x, p.y);
+          } else {
+            fCtx.lineTo(p.x, p.y);
+          }
+        });
+        fCtx.closePath();
+        fCtx.lineWidth = Math.max(12, palmSpan * 0.34);
+        fCtx.strokeStyle = HAND_FILL_COLOR;
+        fCtx.stroke();
+        fCtx.fill();
+
+        fingers.forEach((chain, fingerIdx) => {
+          const isThumb = fingerIdx === 0;
+          const baseRadius = isThumb
+            ? Math.max(8, palmSpan * 0.145)
+            : Math.max(7, palmSpan * (0.125 - fingerIdx * 0.008));
+
+          for (let i = 0; i < chain.length - 1; i++) {
+            const a = pts[chain[i]];
+            const b = pts[chain[i + 1]];
+            const t0 = i / (chain.length - 1);
+            const t1 = (i + 1) / (chain.length - 1);
+            const r0 = baseRadius * (1 - t0 * 0.28);
+            const r1 = baseRadius * (1 - t1 * 0.36);
+
+            fCtx.beginPath();
+            fCtx.moveTo(a.x, a.y);
+            fCtx.lineTo(b.x, b.y);
+            fCtx.lineWidth = (r0 + r1);
+            fCtx.strokeStyle = HAND_FILL_COLOR;
+            fCtx.stroke();
+
+            fCtx.beginPath();
+            fCtx.arc(b.x, b.y, r1 * 0.5, 0, Math.PI * 2);
+            fCtx.fill();
+          }
+        });
+
+        fCtx.restore();
+        targetCtx.drawImage(fillCanvas, 0, 0, canvasW, canvasH);
+      }
+
+      // Disegna bordo blu notte esterno nitido
+      targetCtx.strokeStyle = HAND_OUTLINE_COLOR;
+      targetCtx.lineWidth = Math.max(3, palmSpan * 0.032);
+      targetCtx.lineJoin = "round";
+      targetCtx.lineCap = "round";
+      palmPoints.forEach((p, idx) => {
+        if (idx === 0) {
+          targetCtx.beginPath();
+          targetCtx.moveTo(p.x, p.y);
+        } else {
+          targetCtx.lineTo(p.x, p.y);
+        }
+      });
+      targetCtx.closePath();
+      targetCtx.stroke();
+
+      targetCtx.restore();
+    }
+
+    /**
+     * Disegna connessioni e landmark sul canvas in base allo stile selezionato,
+     * includendo il rettangolo interattivo e l'indicatore di pinch pollice-indice.
+     */
+    function drawHandLandmarks(landmarksList) {
+      if (!ctx) return;
+      ctx.clearRect(0, 0, els.canvas.width, els.canvas.height);
+
+      if (Array.isArray(landmarksList) && landmarksList.length > 0) {
+        for (const landmarks of landmarksList) {
+          if (drawStyle === "silhouette" || drawStyle === "hybrid") {
+            drawUnifiedHandSilhouette(ctx, landmarks, els.canvas.width, els.canvas.height);
+          }
+
+          if (drawStyle === "skeleton") {
+            if (drawingUtils) {
+              drawingUtils.drawConnectors(landmarks, HandLandmarker.HAND_CONNECTIONS, {
+                color: "#38bdf8",
+                lineWidth: 3.5,
+              });
+              drawingUtils.drawLandmarks(landmarks, {
+                color: "#0b1d51",
+                fillColor: "#7dd3fc",
+                lineWidth: 2,
+                radius: 4,
+              });
+            }
+          } else if (drawStyle === "hybrid" && drawingUtils) {
+            drawingUtils.drawConnectors(landmarks, HandLandmarker.HAND_CONNECTIONS, {
+              color: "rgba(11, 29, 81, 0.45)",
+              lineWidth: 1.75,
+            });
+            drawingUtils.drawLandmarks(landmarks, {
+              color: "#0b1d51",
+              fillColor: "#e0f2fe",
+              lineWidth: 1.5,
+              radius: 3,
+            });
+          }
+        }
+      }
+
+      drawInteractiveRectAndPinch(ctx, landmarksList ?? [], els.canvas.width, els.canvas.height);
+    }
+
+    /**
+     * Converte una coordinata normalizzata X [0..1] in coordinata canvas tenendo conto del mirroring visivo.
+     */
+    function toCanvasNormX(normX) {
+      return isMirrored ? 1 - normX : normX;
+    }
+
+    /**
+     * Converte una coordinata canvas in coordinata normalizzata X [0..1] rispetto al sistema dei landmark.
+     */
+    function fromCanvasNormX(canvasNormX) {
+      return isMirrored ? 1 - canvasNormX : canvasNormX;
+    }
+
+    /**
+     * Reimposta il rettangolo interattivo al centro del canvas.
+     */
+    function resetInteractiveRect() {
+      interactiveRect.x = 0.5 - interactiveRect.w / 2;
+      interactiveRect.y = 0.5 - interactiveRect.h / 2;
+      interactiveRect.isPinching = false;
+      interactiveRect.isGrabbed = false;
+      interactiveRect.grabbedByHandIdx = -1;
+      appendLog("Rettangolo interattivo centrato.");
+      if (!isRunning) {
+        drawHandLandmarks(lastStaticLandmarks ?? []);
+      }
+    }
+
+    /**
+     * Aggiorna il trascinamento del rettangolo tramite pinch tra punta del pollice (4) e punta dell'indice (8).
+     */
+    function updatePinchRectInteraction(landmarksList, canvasW, canvasH) {
+      if (!canvasW || !canvasH || !Array.isArray(landmarksList) || landmarksList.length === 0) {
+        interactiveRect.isPinching = false;
+        interactiveRect.isGrabbed = false;
+        interactiveRect.grabbedByHandIdx = -1;
+        return;
+      }
+
+      // Soglia di pinch normalizzata rispetto alla dimensione del palmo per adattarsi a distanza mano-camera
+      const checkHandPinch = (lm) => {
+        if (!lm || lm.length < 9) return null;
+        const thumbTip = lm[4];
+        const indexTip = lm[8];
+        const wrist = lm[0];
+        const middleMcp = lm[9];
+
+        const pinchX = toCanvasNormX((thumbTip.x + indexTip.x) * 0.5);
+        const pinchY = (thumbTip.y + indexTip.y) * 0.5;
+
+        const dxPx = (toCanvasNormX(thumbTip.x) - toCanvasNormX(indexTip.x)) * canvasW;
+        const dyPx = (thumbTip.y - indexTip.y) * canvasH;
+        const pinchDistPx = Math.hypot(dxPx, dyPx);
+
+        const palmPx =
+          wrist && middleMcp
+            ? Math.hypot((middleMcp.x - wrist.x) * canvasW, (middleMcp.y - wrist.y) * canvasH)
+            : Math.min(canvasW, canvasH) * 0.2;
+
+        const pinchThresholdPx = Math.max(26, palmPx * 0.34);
+        const releaseThresholdPx = pinchThresholdPx * 1.35;
+
+        return {
+          pinchX,
+          pinchY,
+          pinchDistPx,
+          pinchThresholdPx,
+          releaseThresholdPx,
+        };
+      };
+
+      const isInsideRectWithMargin = (px, py, marginNorm = 0.03) =>
+        px >= interactiveRect.x - marginNorm &&
+        px <= interactiveRect.x + interactiveRect.w + marginNorm &&
+        py >= interactiveRect.y - marginNorm &&
+        py <= interactiveRect.y + interactiveRect.h + marginNorm;
+
+      // Se già afferrato da una mano, verifica se il pinch viene mantenuto
+      if (interactiveRect.isGrabbed && interactiveRect.grabbedByHandIdx >= 0) {
+        const activeLm = landmarksList[interactiveRect.grabbedByHandIdx];
+        const info = checkHandPinch(activeLm);
+        if (info && info.pinchDistPx <= info.releaseThresholdPx) {
+          interactiveRect.isPinching = true;
+          const nextX = info.pinchX - interactiveRect.offsetX;
+          const nextY = info.pinchY - interactiveRect.offsetY;
+          interactiveRect.x = Math.max(0, Math.min(1 - interactiveRect.w, nextX));
+          interactiveRect.y = Math.max(0, Math.min(1 - interactiveRect.h, nextY));
+          return;
+        }
+        // Rilascio pinch
+        interactiveRect.isGrabbed = false;
+        interactiveRect.isPinching = false;
+        interactiveRect.grabbedByHandIdx = -1;
+      }
+
+      // Cerca una mano che stia pizzicando dentro o vicino al rettangolo
+      let anyPinching = false;
+      for (let i = 0; i < landmarksList.length; i++) {
+        const info = checkHandPinch(landmarksList[i]);
+        if (!info) continue;
+        if (info.pinchDistPx <= info.pinchThresholdPx) {
+          anyPinching = true;
+          if (isInsideRectWithMargin(info.pinchX, info.pinchY, 0.04)) {
+            interactiveRect.isGrabbed = true;
+            interactiveRect.isPinching = true;
+            interactiveRect.grabbedByHandIdx = i;
+            interactiveRect.offsetX = info.pinchX - interactiveRect.x;
+            interactiveRect.offsetY = info.pinchY - interactiveRect.y;
+            return;
+          }
+        }
+      }
+
+      interactiveRect.isPinching = anyPinching;
+    }
+
+    /**
+     * Disegna il rettangolo interattivo e l'indicatore visivo tra punta del pollice (4) e indice (8).
+     */
+    function drawInteractiveRectAndPinch(targetCtx, landmarksList, canvasW, canvasH) {
+      if (!targetCtx || !canvasW || !canvasH) return;
+
+      updatePinchRectInteraction(landmarksList, canvasW, canvasH);
+
+      const rx = interactiveRect.x * canvasW;
+      const ry = interactiveRect.y * canvasH;
+      const rw = interactiveRect.w * canvasW;
+      const rh = interactiveRect.h * canvasH;
+      const radius = Math.min(16, Math.min(rw, rh) * 0.14);
+
+      targetCtx.save();
+
+      // Rettangolo con contorno blu notte e riempimento blu chiaro semitrasparente
+      targetCtx.beginPath();
+      targetCtx.roundRect(rx, ry, rw, rh, radius);
+      targetCtx.fillStyle = interactiveRect.isGrabbed
+        ? "rgba(56, 189, 248, 0.48)"
+        : "rgba(56, 189, 248, 0.25)";
+      targetCtx.fill();
+
+      targetCtx.lineWidth = interactiveRect.isGrabbed ? 4.5 : 3;
+      targetCtx.strokeStyle = interactiveRect.isGrabbed ? "#38bdf8" : HAND_OUTLINE_COLOR;
+      targetCtx.stroke();
+
+      // Etichetta centrata dentro il rettangolo
+      const fontSize = Math.max(12, Math.min(18, Math.round(Math.min(rw, rh) * 0.13)));
+      targetCtx.font = `600 ${fontSize}px Inter, system-ui, sans-serif`;
+      targetCtx.textAlign = "center";
+      targetCtx.textBaseline = "middle";
+      targetCtx.fillStyle = "#e0f2fe";
+      targetCtx.fillText(
+        interactiveRect.isGrabbed ? "Trascinamento attivo" : "Pizzica pollice + indice",
+        rx + rw / 2,
+        ry + rh / 2
+      );
+
+      // Linea e indicatori tra punta del pollice (4) e punta dell'indice (8) per ogni mano rilevata
+      for (const lm of landmarksList) {
+        if (!lm || lm.length < 9) continue;
+        const tx = toCanvasNormX(lm[4].x) * canvasW;
+        const ty = lm[4].y * canvasH;
+        const ix = toCanvasNormX(lm[8].x) * canvasW;
+        const iy = lm[8].y * canvasH;
+        const distPx = Math.hypot(tx - ix, ty - iy);
+
+        targetCtx.beginPath();
+        targetCtx.moveTo(tx, ty);
+        targetCtx.lineTo(ix, iy);
+        targetCtx.lineWidth = distPx < 48 ? 3 : 1.75;
+        targetCtx.strokeStyle = distPx < 48 ? "#38bdf8" : "rgba(224, 242, 254, 0.65)";
+        targetCtx.stroke();
+
+        for (const [px, py] of [
+          [tx, ty],
+          [ix, iy],
+        ]) {
+          targetCtx.beginPath();
+          targetCtx.arc(px, py, 6, 0, Math.PI * 2);
+          targetCtx.fillStyle = "rgba(56, 189, 248, 0.85)";
+          targetCtx.fill();
+          targetCtx.lineWidth = 2;
+          targetCtx.strokeStyle = HAND_OUTLINE_COLOR;
+          targetCtx.stroke();
+        }
+      }
+
+      targetCtx.restore();
+    }
+
+    /**
+     * Aggiorna il pill della risoluzione nel viewport e nella telemetria.
+     */
+    function updateResolutionReadout(width, height) {
+      const label = width > 0 && height > 0 ? `${width} × ${height}` : "— × —";
+      els.resolutionPill.textContent = label;
+      els.diagResolution.textContent = label;
+    }
+
+    /**
+     * Aggiorna la sezione dettagliata delle mani rilevate (mano destra/sinistra e score).
+     */
+    function renderHandsDetails(result) {
+      const landmarksList = result?.landmarks ?? [];
+      const handednessesList = result?.handednesses ?? [];
+      const count = landmarksList.length;
+
+      els.diagHandsCount.textContent = String(count);
+      els.handsCountBadge.textContent = count === 1 ? "1 mano" : `${count} mani`;
+
+      if (count === 0) {
+        els.handsDetailList.innerHTML = `
+          <div class="rounded-xl border border-dashed border-slate-800 bg-slate-950/50 p-4 text-xs text-slate-400 col-span-full text-center">
+            Nessuna mano rilevata al momento. Avvia la fotocamera e mostra una o più mani all'inquadratura.
+          </div>
+        `;
+        return;
+      }
+
+      els.handsDetailList.innerHTML = landmarksList
+        .map((landmarks, idx) => {
+          const category = handednessesList[idx]?.[0];
+          const rawLabel = category?.categoryName || "Sconosciuta";
+          const labelIt =
+            rawLabel === "Left" ? "Mano Sinistra" : rawLabel === "Right" ? "Mano Destra" : rawLabel;
+          const scorePct = category ? `${(category.score * 100).toFixed(1)}%` : "N/D";
+          const wrist = landmarks[0];
+          const indexTip = landmarks[8];
+
+          return `
+            <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-white">Mano #${idx + 1} · ${labelIt}</span>
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  ${scorePct}
+                </span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-400 pt-1 border-t border-slate-800/80">
+                <div>Polso (0): <span class="text-slate-200">${wrist ? `${wrist.x.toFixed(2)}, ${wrist.y.toFixed(2)}` : "—"}</span></div>
+                <div>Indice (8): <span class="text-slate-200">${indexTip ? `${indexTip.x.toFixed(2)}, ${indexTip.y.toFixed(2)}` : "—"}</span></div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    /**
+     * Ciclo principale di elaborazione video tramite requestAnimationFrame.
+     */
+    function renderLoop() {
+      if (!isRunning) return;
+
+      try {
+        if (!handLandmarker || els.video.readyState < 2) {
+          els.diagFrameStatus.textContent = "In attesa frame...";
+          rafId = requestAnimationFrame(renderLoop);
+          return;
+        }
+
+        const vw = els.video.videoWidth;
+        const vh = els.video.videoHeight;
+
+        if (vw > 0 && vh > 0 && (els.canvas.width !== vw || els.canvas.height !== vh)) {
+          els.canvas.width = vw;
+          els.canvas.height = vh;
+          updateResolutionReadout(vw, vh);
+          syncStageAspectRatio(vw, vh);
+        }
+
+        if (els.video.currentTime !== lastVideoTime) {
+          lastVideoTime = els.video.currentTime;
+
+          const startMs = performance.now();
+          const result = handLandmarker.detectForVideo(els.video, startMs);
+          const elapsedMs = performance.now() - startMs;
+
+          // Aggiorna medie prestazioni
+          inferenceTimeSum += elapsedMs;
+          inferenceSamples += 1;
+          frameCountForFps += 1;
+
+          const now = performance.now();
+          if (now - lastFpsTimestamp >= 600) {
+            currentFps = Math.round((frameCountForFps * 1000) / (now - lastFpsTimestamp));
+            lastAvgInferenceMs = inferenceSamples > 0 ? inferenceTimeSum / inferenceSamples : 0;
+            frameCountForFps = 0;
+            inferenceTimeSum = 0;
+            inferenceSamples = 0;
+            lastFpsTimestamp = now;
+            els.diagPerf.textContent = `${currentFps} FPS · ${lastAvgInferenceMs.toFixed(1)} ms`;
+          }
+
+          const handsFound = result?.landmarks?.length ?? 0;
+          drawHandLandmarks(result?.landmarks ?? []);
+
+          // In profilo 60 FPS aggiorniamo le card testuali ogni ~150ms per non sprecare tempo main-thread
+          if (perfProfile !== "turbo60" || now - lastDetailsRenderTime >= 150) {
+            lastDetailsRenderTime = now;
+            renderHandsDetails(result);
+          }
+
+          els.diagFrameStatus.textContent =
+            handsFound > 0 ? `Rilevate ${handsFound} ${handsFound === 1 ? "mano" : "mani"}` : "Frame attivo (0 mani)";
+          els.diagFrameStatus.className =
+            handsFound > 0
+              ? "text-sm font-mono font-semibold text-emerald-400 mt-1.5 truncate"
+              : "text-sm font-mono font-semibold text-blue-300 mt-1.5 truncate";
+        }
+      } catch (err) {
+        appendLog(`Errore durante il rilevamento frame: ${err?.message || err}`, "error");
+        els.diagFrameStatus.textContent = "Errore inferenza";
+        els.diagFrameStatus.className = "text-sm font-mono font-semibold text-rose-400 mt-1.5 truncate";
+      }
+
+      if (isRunning) {
+        rafId = requestAnimationFrame(renderLoop);
+      }
+    }
+
+    /**
+     * Traduce gli errori comuni di getUserMedia in messaggi chiari in italiano.
+     */
+    function formatCameraError(err) {
+      const name = err?.name || "Error";
+      switch (name) {
+        case "NotAllowedError":
+        case "PermissionDeniedError":
+          return {
+            title: "Permesso fotocamera negato",
+            message:
+              "Hai negato o bloccato l'accesso alla fotocamera. Consenti l'accesso dalle impostazioni del browser per questo sito e riprova.",
+          };
+        case "NotFoundError":
+        case "DevicesNotFoundError":
+          return {
+            title: "Nessuna fotocamera trovata",
+            message:
+              "Non è stata rilevata alcuna webcam collegata o disponibile sul dispositivo.",
+          };
+        case "NotReadableError":
+        case "TrackStartError":
+          return {
+            title: "Fotocamera già in uso o non leggibile",
+            message:
+              "Un'altra applicazione o scheda del browser potrebbe star utilizzando la webcam, oppure si è verificato un errore hardware.",
+          };
+        case "OverconstrainedError":
+          return {
+            title: "Vincoli video non soddisfatti",
+            message:
+              "La fotocamera non supporta i parametri richiesti. Prova a riavviare la sessione.",
+          };
+        case "SecurityError":
+          return {
+            title: "Blocco di sicurezza del browser",
+            message:
+              "L'accesso alla fotocamera è bloccato per motivi di sicurezza. Assicurati di usare HTTPS oppure localhost.",
+          };
+        default:
+          return {
+            title: `Errore fotocamera (${name})`,
+            message: err?.message || "Impossibile avviare il flusso video della fotocamera.",
+          };
+      }
+    }
+
+    /**
+     * Avvia il caricamento del modello (se necessario) e lo stream webcam.
+     */
+    async function startCamera() {
+      if (isRunning) return;
+
+      const { isSecure, hasMediaDevices } = checkSecureContextAndCapabilities();
+      if (!hasMediaDevices) return;
+
+      clearStaticMode();
+
+      if (!isSecure) {
+        els.httpsFallbackBox.classList.remove("hidden");
+      }
+
+      els.startBtn.disabled = true;
+
+      try {
+        const model = await ensureHandLandmarkerLoaded("VIDEO");
+        if (!model) {
+          els.startBtn.disabled = false;
+          return;
+        }
+
+        setStatus(
+          "Richiesta accesso alla fotocamera...",
+          "Conferma la richiesta di permesso della webcam nella finestra del browser.",
+          "info",
+          true
+        );
+        appendLog("Richiesta stream video tramite getUserMedia...");
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: cameraFacingMode },
+            width: perfProfile === "turbo60" ? { ideal: 640, max: 854 } : { ideal: 1280 },
+            height: perfProfile === "turbo60" ? { ideal: 480, max: 480 } : { ideal: 720 },
+            frameRate: perfProfile === "turbo60" ? { ideal: 60, min: 30 } : { ideal: 30 },
+          },
+          audio: false,
+        });
+
+        mediaStream = stream;
+        els.video.srcObject = stream;
+        await els.video.play();
+
+        els.stagePlaceholder.classList.add("hidden");
+        els.video.classList.remove("hidden");
+        els.staticImage.classList.add("hidden");
+        els.canvas.classList.remove("hidden");
+
+        els.liveIndicator.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse";
+        els.stopBtn.disabled = false;
+        els.snapBtn.disabled = false;
+        isRunning = true;
+        lastVideoTime = -1;
+        frameCountForFps = 0;
+        lastFpsTimestamp = performance.now();
+        inferenceTimeSum = 0;
+        inferenceSamples = 0;
+
+        const vw = els.video.videoWidth || 640;
+        const vh = els.video.videoHeight || 480;
+        els.canvas.width = vw;
+        els.canvas.height = vh;
+        updateResolutionReadout(vw, vh);
+        syncStageAspectRatio(vw, vh);
+
+        setStatus(
+          `Fotocamera ${cameraFacingMode === "environment" ? "posteriore" : "anteriore"} attiva`,
+          "Mostra una o più mani davanti alla fotocamera per visualizzare i 21 landmark e la silhouette.",
+          "success"
+        );
+        appendLog(`Stream video avviato (${cameraFacingMode}, ${vw}x${vh}).`, "success");
+
+        rafId = requestAnimationFrame(renderLoop);
+      } catch (err) {
+        stopCamera({ silentStatus: true });
+        els.startBtn.disabled = false;
+        const formatted = formatCameraError(err);
+        setStatus(formatted.title, formatted.message, "error");
+        appendLog(`${formatted.title}: ${err?.message || err}`, "error");
+      }
+    }
+
+    /**
+     * Ferma lo stream della webcam, annulla il loop di rendering e reimposta lo stato UI.
+     */
+    function stopCamera(options = {}) {
+      const { silentStatus = false } = options;
+      isRunning = false;
+
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => {
+          try {
+            track.stop();
+          } catch (_) {
+            // Ignora errori in chiusura traccia
+          }
+        });
+        mediaStream = null;
+      }
+
+      els.video.srcObject = null;
+      lastVideoTime = -1;
+
+      if (ctx) {
+        ctx.clearRect(0, 0, els.canvas.width, els.canvas.height);
+      }
+
+      els.liveIndicator.className = "w-2.5 h-2.5 rounded-full bg-slate-600";
+      els.stopBtn.disabled = true;
+      els.snapBtn.disabled = true;
+      els.startBtn.disabled = false;
+      els.diagFrameStatus.textContent = "Inattivo";
+      els.diagFrameStatus.className = "text-sm font-mono font-semibold text-slate-300 mt-1.5 truncate";
+      els.diagPerf.textContent = "0 FPS · 0.0 ms";
+
+      if (!activeStaticMode) {
+        updateResolutionReadout(0, 0);
+        renderHandsDetails(null);
+        resetStageAspectRatio();
+        els.stagePlaceholder.classList.remove("hidden");
+        els.placeholderTitle.textContent = "Fotocamera non attiva";
+        els.placeholderDesc.innerHTML =
+          'Premi <strong class="text-slate-200">Avvia fotocamera</strong>, carica una foto oppure prova la <strong class="text-slate-200">Sagoma demo</strong> per visualizzare la mano con contorno blu notte e riempimento blu chiaro.';
+      }
+
+      if (!silentStatus) {
+        setStatus(
+          "Fotocamera fermata",
+          "Lo stream video è stato interrotto. Puoi riavviarlo in qualsiasi momento.",
+          "info"
+        );
+        appendLog("Stream video fermato.");
+      }
+    }
+
+    /**
+     * Adatta il contenitore del viewport al rapporto d'aspetto reale (es. verticale su smartphone o orizzontale).
+     */
+    function syncStageAspectRatio(w, h) {
+      if (!els.stageFrame || !w || !h) return;
+      els.stageFrame.style.aspectRatio = `${w} / ${h}`;
+    }
+
+    /**
+     * Ripristina il rapporto d'aspetto predefinito del viewport.
+     */
+    function resetStageAspectRatio() {
+      if (!els.stageFrame) return;
+      els.stageFrame.style.aspectRatio = "";
+    }
+
+    /**
+     * Applica lo stato visivo del mirroring orizzontale su video e canvas.
+     */
+    function applyMirrorTransform() {
+      els.video.classList.toggle("-scale-x-100", isMirrored);
+      els.canvas.classList.toggle("-scale-x-100", isMirrored);
+      els.mirrorBtn.textContent = `Specchia: ${isMirrored ? "ON" : "OFF"}`;
+    }
+
+    /**
+     * Aggiorna il badge della fotocamera attiva (posteriore tipo telefono o frontale).
+     */
+    function updateCameraFacingUI() {
+      const isBack = cameraFacingMode === "environment";
+      els.cameraFacingBadge.textContent = isBack ? "Posteriore (Telefono)" : "Anteriore (Selfie)";
+      // Come nella fotocamera normale del telefono: la posteriore non è specchiata, la frontale sì
+      isMirrored = !isBack;
+      applyMirrorTransform();
+    }
+
+    /**
+     * Alterna tra fotocamera posteriore (telefono) e anteriore (selfie).
+     */
+    async function switchCameraFacing() {
+      cameraFacingMode = cameraFacingMode === "environment" ? "user" : "environment";
+      updateCameraFacingUI();
+      appendLog(`Fotocamera impostata su: ${cameraFacingMode === "environment" ? "posteriore" : "anteriore"}.`);
+
+      if (isRunning) {
+        stopCamera({ silentStatus: true });
+        await startCamera();
+      }
+    }
+
+    /**
+     * Ripristina la visualizzazione normale rimuovendo eventuali modalità statiche (immagine o demo).
+     */
+    function clearStaticMode() {
+      activeStaticMode = null;
+      lastStaticLandmarks = null;
+      els.staticImage.classList.add("hidden");
+      els.staticImage.removeAttribute("src");
+    }
+
+    /**
+     * Esegue il rilevamento MediaPipe su un'immagine statica caricata dall'utente.
+     */
+    async function runStaticImageDetection() {
+      if (!els.staticImage || !els.staticImage.src) return;
+
+      try {
+        const model = await ensureHandLandmarkerLoaded("IMAGE");
+        if (!model) return;
+
+        const w = els.staticImage.naturalWidth || 640;
+        const h = els.staticImage.naturalHeight || 480;
+        els.canvas.width = w;
+        els.canvas.height = h;
+        updateResolutionReadout(w, h);
+        syncStageAspectRatio(w, h);
+
+        const startMs = performance.now();
+        const result = model.detect(els.staticImage);
+        const elapsedMs = performance.now() - startMs;
+
+        lastStaticLandmarks = result?.landmarks ?? [];
+        drawHandLandmarks(lastStaticLandmarks);
+        renderHandsDetails(result);
+
+        const handsFound = lastStaticLandmarks.length;
+        els.diagPerf.textContent = `IMG · ${elapsedMs.toFixed(1)} ms`;
+        els.diagFrameStatus.textContent =
+          handsFound > 0 ? `Immagine: ${handsFound} ${handsFound === 1 ? "mano" : "mani"}` : "Immagine: 0 mani";
+        els.diagFrameStatus.className =
+          handsFound > 0
+            ? "text-sm font-mono font-semibold text-emerald-400 mt-1.5 truncate"
+            : "text-sm font-mono font-semibold text-blue-300 mt-1.5 truncate";
+
+        setStatus(
+          "Analisi immagine completata",
+          handsFound > 0
+            ? `Rilevate ${handsFound} ${handsFound === 1 ? "mano" : "mani"} nell'immagine.`
+            : "Nessuna mano rilevata nell'immagine. Prova a ridurre le soglie di confidenza.",
+          handsFound > 0 ? "success" : "info"
+        );
+      } catch (err) {
+        appendLog(`Errore analisi immagine: ${err?.message || err}`, "error");
+        setStatus("Errore analisi immagine", err?.message || "Impossibile analizzare l'immagine caricata.", "error");
+      }
+    }
+
+    /**
+     * Gestisce la selezione di un file immagine dall'input <input type="file">.
+     */
+    async function handleImageUpload(event) {
+      const file = event?.target?.files?.[0];
+      if (!file) return;
+
+      try {
+        if (isRunning) {
+          stopCamera({ silentStatus: true });
+        }
+
+        const reader = new FileReader();
+        reader.onload = async () => {
+          if (typeof reader.result !== "string") return;
+          activeStaticMode = "image";
+          els.video.classList.add("hidden");
+          els.stagePlaceholder.classList.add("hidden");
+          els.staticImage.classList.remove("hidden");
+          els.canvas.classList.remove("hidden");
+
+          els.staticImage.onload = async () => {
+            await runStaticImageDetection();
+          };
+          els.staticImage.src = reader.result;
+          appendLog(`Caricata immagine: ${file.name}`);
+        };
+        reader.onerror = () => {
+          appendLog("Errore durante la lettura del file immagine.", "error");
+          setStatus("Errore file", "Impossibile leggere il file immagine selezionato.", "error");
+        };
+        reader.readAsDataURL(file);
+      } catch (err) {
+        appendLog(`Errore caricamento immagine: ${err?.message || err}`, "error");
+      } finally {
+        event.target.value = "";
+      }
+    }
+
+    /**
+     * Genera 21 landmark sintetici di una mano aperta per testare la silhouette senza webcam.
+     */
+    function buildDemoHandLandmarks() {
+      return [
+        { x: 0.50, y: 0.84, z: 0 }, // 0: Polso
+        { x: 0.41, y: 0.74, z: 0 }, // 1: Pollice CMC
+        { x: 0.34, y: 0.63, z: 0 }, // 2: Pollice MCP
+        { x: 0.29, y: 0.52, z: 0 }, // 3: Pollice IP
+        { x: 0.25, y: 0.42, z: 0 }, // 4: Pollice punta
+        { x: 0.44, y: 0.55, z: 0 }, // 5: Indice MCP
+        { x: 0.42, y: 0.41, z: 0 }, // 6: Indice PIP
+        { x: 0.41, y: 0.30, z: 0 }, // 7: Indice DIP
+        { x: 0.40, y: 0.20, z: 0 }, // 8: Indice punta
+        { x: 0.50, y: 0.54, z: 0 }, // 9: Medio MCP
+        { x: 0.50, y: 0.38, z: 0 }, // 10: Medio PIP
+        { x: 0.50, y: 0.25, z: 0 }, // 11: Medio DIP
+        { x: 0.50, y: 0.14, z: 0 }, // 12: Medio punta
+        { x: 0.56, y: 0.56, z: 0 }, // 13: Anulare MCP
+        { x: 0.57, y: 0.41, z: 0 }, // 14: Anulare PIP
+        { x: 0.58, y: 0.29, z: 0 }, // 15: Anulare DIP
+        { x: 0.59, y: 0.19, z: 0 }, // 16: Anulare punta
+        { x: 0.61, y: 0.60, z: 0 }, // 17: Mignolo MCP
+        { x: 0.64, y: 0.48, z: 0 }, // 18: Mignolo PIP
+        { x: 0.66, y: 0.38, z: 0 }, // 19: Mignolo DIP
+        { x: 0.68, y: 0.29, z: 0 }, // 20: Mignolo punta
+      ];
+    }
+
+    /**
+     * Mostra una sagoma dimostrativa sul canvas senza richiedere la fotocamera.
+     */
+    function showDemoHand() {
+      if (isRunning) {
+        stopCamera({ silentStatus: true });
+      }
+
+      activeStaticMode = "demo";
+      els.video.classList.add("hidden");
+      els.staticImage.classList.add("hidden");
+      els.stagePlaceholder.classList.add("hidden");
+      els.canvas.classList.remove("hidden");
+
+      const w = 800;
+      const h = 600;
+      els.canvas.width = w;
+      els.canvas.height = h;
+      updateResolutionReadout(w, h);
+      syncStageAspectRatio(w, h);
+
+      const demoLandmarks = buildDemoHandLandmarks();
+      lastStaticLandmarks = [demoLandmarks];
+      drawHandLandmarks(lastStaticLandmarks);
+      renderHandsDetails({
+        landmarks: lastStaticLandmarks,
+        handednesses: [[{ categoryName: "Right", score: 0.99 }]],
+      });
+
+      els.diagFrameStatus.textContent = "Sagoma demo (1 mano)";
+      els.diagFrameStatus.className = "text-sm font-mono font-semibold text-sky-300 mt-1.5 truncate";
+      setStatus(
+        "Sagoma demo attiva",
+        "Visualizzazione di una mano dimostrativa con contorno blu notte (#0b1d51) e riempimento blu chiaro semitrasparente.",
+        "info"
+      );
+      appendLog("Visualizzata sagoma mano demo.");
+    }
+
+    /**
+     * Aggiorna lo stile di disegno attivo ("silhouette" | "hybrid" | "skeleton") e ridisegna se presente un risultato statico.
+     */
+    function setDrawStyle(nextStyle) {
+      if (!nextStyle) return;
+      drawStyle = nextStyle;
+
+      const labelMap = {
+        silhouette: "Silhouette Blu",
+        hybrid: "Silhouette + Punti",
+        skeleton: "Solo Scheletro",
+      };
+      els.drawStyleBadge.textContent = labelMap[drawStyle] || "Silhouette Blu";
+
+      els.styleToggleBtns.forEach((btn) => {
+        const isActive = btn.dataset.style === drawStyle;
+        btn.className = isActive
+          ? "style-toggle-btn px-2.5 py-2 rounded-xl border border-sky-500/50 bg-sky-500/20 text-sky-200 font-semibold transition cursor-pointer"
+          : "style-toggle-btn px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 font-medium transition cursor-pointer";
+      });
+
+      if (!isRunning && lastStaticLandmarks) {
+        drawHandLandmarks(lastStaticLandmarks);
+      }
+      appendLog(`Stile di disegno impostato su: ${drawStyle}.`);
+    }
+
+    /**
+     * Alterna il mirroring orizzontale su video e canvas.
+     */
+    function toggleMirror() {
+      isMirrored = !isMirrored;
+      applyMirrorTransform();
+      appendLog(`Specchiatura impostata su: ${isMirrored ? "ON" : "OFF"}.`);
+    }
+
+    /**
+     * Alterna tra profilo Qualità (HD) e profilo 60 FPS Turbo (640x480 + layer leggero).
+     */
+    async function togglePerfProfile() {
+      perfProfile = perfProfile === "quality" ? "turbo60" : "quality";
+      els.perfProfileLabel.textContent =
+        perfProfile === "turbo60" ? "Profilo: 60 FPS Turbo" : "Profilo: Qualità";
+      appendLog(`Profilo prestazioni impostato su: ${perfProfile}.`);
+
+      if (isRunning) {
+        stopCamera({ silentStatus: true });
+        await startCamera();
+      }
+    }
+
+    /**
+     * Acquisisce uno scatto PNG combinando il frame video corrente e l'overlay disegnato sul canvas.
+     */
+    function takeSnapshot() {
+      if (!isRunning || els.video.readyState < 2) {
+        setStatus(
+          "Nessuno scatto disponibile",
+          "Avvia prima la fotocamera per scattare una foto con la mano rilevata.",
+          "warn"
+        );
+        appendLog("Tentativo di scatto senza fotocamera attiva.", "warn");
+        return;
+      }
+
+      try {
+        const w = els.video.videoWidth || els.canvas.width || 640;
+        const h = els.video.videoHeight || els.canvas.height || 480;
+
+        const shotCanvas = document.createElement("canvas");
+        shotCanvas.width = w;
+        shotCanvas.height = h;
+        const shotCtx = shotCanvas.getContext("2d");
+        if (!shotCtx) return;
+
+        shotCtx.save();
+        if (isMirrored) {
+          shotCtx.translate(w, 0);
+          shotCtx.scale(-1, 1);
+        }
+
+        shotCtx.drawImage(els.video, 0, 0, w, h);
+        if (els.canvas.width > 0 && els.canvas.height > 0) {
+          shotCtx.drawImage(els.canvas, 0, 0, w, h);
+        }
+        shotCtx.restore();
+
+        const dataUrl = shotCanvas.toDataURL("image/png");
+        const link = document.createElement("a");
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+        link.download = `hand-landmarker-${stamp}.png`;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        setStatus(
+          "Foto salvata",
+          "Lo scatto con il frame della fotocamera e l'overlay della mano è stato scaricato come PNG.",
+          "success"
+        );
+        appendLog(`Scatto salvato (${w}x${h}, specchiato=${isMirrored ? "ON" : "OFF"}).`, "success");
+      } catch (err) {
+        appendLog(`Errore durante lo scatto: ${err?.message || err}`, "error");
+        setStatus("Errore durante lo scatto", err?.message || "Impossibile salvare l'immagine.", "error");
+      }
+    }
+
+    // Collega eventi controlli UI
+    els.startBtn?.addEventListener("click", startCamera);
+    els.stopBtn?.addEventListener("click", () => {
+      clearStaticMode();
+      stopCamera();
+    });
+    els.snapBtn?.addEventListener("click", takeSnapshot);
+    els.resetRectBtn?.addEventListener("click", resetInteractiveRect);
+    els.switchCameraBtn?.addEventListener("click", switchCameraFacing);
+    els.perfProfileBtn?.addEventListener("click", togglePerfProfile);
+    els.imageUpload?.addEventListener("change", handleImageUpload);
+    els.demoHandBtn?.addEventListener("click", showDemoHand);
+    els.mirrorBtn?.addEventListener("click", toggleMirror);
+    els.styleToggleBtns.forEach((btn) => {
+      btn.addEventListener("click", () => setDrawStyle(btn.dataset.style));
+    });
+    els.clearLogBtn?.addEventListener("click", () => {
+      els.diagnosticLog.innerHTML = "";
+    });
+
+    [els.numHandsInput, els.detConfInput, els.presConfInput, els.trackConfInput].forEach((slider) => {
+      slider?.addEventListener("input", syncAndApplyOptions);
+    });
+
+    // Supporto opzionale per trascinare il rettangolo anche con mouse o touch sul viewport
+    function getNormalizedPointerOnCanvas(clientX, clientY) {
+      const rect = els.canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      const nx = (clientX - rect.left) / rect.width;
+      const ny = (clientY - rect.top) / rect.height;
+      return {
+        x: Math.max(0, Math.min(1, nx)),
+        y: Math.max(0, Math.min(1, ny)),
+      };
+    }
+
+    els.canvas?.addEventListener("pointerdown", (e) => {
+      const pt = getNormalizedPointerOnCanvas(e.clientX, e.clientY);
+      if (!pt) return;
+      if (
+        pt.x >= interactiveRect.x &&
+        pt.x <= interactiveRect.x + interactiveRect.w &&
+        pt.y >= interactiveRect.y &&
+        pt.y <= interactiveRect.y + interactiveRect.h
+      ) {
+        interactiveRect.pointerDragging = true;
+        interactiveRect.isGrabbed = true;
+        interactiveRect.pointerOffsetX = pt.x - interactiveRect.x;
+        interactiveRect.pointerOffsetY = pt.y - interactiveRect.y;
+        if (!isRunning) {
+          drawHandLandmarks(lastStaticLandmarks ?? []);
+        }
+      }
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!interactiveRect.pointerDragging) return;
+      const pt = getNormalizedPointerOnCanvas(e.clientX, e.clientY);
+      if (!pt) return;
+      interactiveRect.x = Math.max(0, Math.min(1 - interactiveRect.w, pt.x - interactiveRect.pointerOffsetX));
+      interactiveRect.y = Math.max(0, Math.min(1 - interactiveRect.h, pt.y - interactiveRect.pointerOffsetY));
+      if (!isRunning) {
+        drawHandLandmarks(lastStaticLandmarks ?? []);
+      }
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (!interactiveRect.pointerDragging) return;
+      interactiveRect.pointerDragging = false;
+      interactiveRect.isGrabbed = false;
+      if (!isRunning) {
+        drawHandLandmarks(lastStaticLandmarks ?? []);
+      }
+    });
+
+    // Pulizia automatica alla chiusura/navigazione dalla pagina
+    window.addEventListener("beforeunload", () => {
+      stopCamera({ silentStatus: true });
+      if (handLandmarker && typeof handLandmarker.close === "function") {
+        try {
+          handLandmarker.close();
+        } catch (_) {
+          // Ignora in chiusura
+        }
+      }
+    });
+
+    // Avvio verifica iniziale
+    updateCameraFacingUI();
+    syncAndApplyOptions();
+    checkSecureContextAndCapabilities();
+  </script>
+</body>
+</html>
