@@ -1799,7 +1799,7 @@
     }
 
     /**
-     * Gestisce il caricamento di un file immagine locale specchiandolo orizzontalmente.
+     * Gestisce il caricamento di un file immagine locale.
      */
     function handleImageUpload(event) {
       const file = event?.target?.files?.[0];
@@ -1811,37 +1811,15 @@
 
       const reader = new FileReader();
       reader.onload = () => {
-        const tempImg = new Image();
-        tempImg.onload = () => {
-          const w = tempImg.naturalWidth || 800;
-          const h = tempImg.naturalHeight || 600;
-
-          // Specchia orizzontalmente l'immagine caricata su un canvas temporaneo
-          const mirrorCanvas = document.createElement("canvas");
-          mirrorCanvas.width = w;
-          mirrorCanvas.height = h;
-          const mctx = mirrorCanvas.getContext("2d");
-
-          if (mctx) {
-            mctx.save();
-            mctx.translate(w, 0);
-            mctx.scale(-1, 1);
-            mctx.drawImage(tempImg, 0, 0, w, h);
-            mctx.restore();
-          }
-
-          activeStaticMode = "image";
-          els.video.classList.add("hidden");
-          els.stagePlaceholder.classList.add("hidden");
-          els.staticImage.classList.remove("hidden");
-          els.snapBtn.disabled = false;
-          els.staticImage.onload = () => {
-            runStaticImageDetection();
-          };
-          els.staticImage.src = mctx ? mirrorCanvas.toDataURL("image/png") : String(reader.result || "");
-          appendLog("Immagine caricata e specchiata orizzontalmente.");
+        activeStaticMode = "image";
+        els.video.classList.add("hidden");
+        els.stagePlaceholder.classList.add("hidden");
+        els.staticImage.classList.remove("hidden");
+        els.snapBtn.disabled = false;
+        els.staticImage.onload = () => {
+          runStaticImageDetection();
         };
-        tempImg.src = String(reader.result || "");
+        els.staticImage.src = String(reader.result || "");
       };
       reader.readAsDataURL(file);
     }
