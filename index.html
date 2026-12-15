@@ -583,11 +583,22 @@
       activeKey: null,
       activeKeyUntil: 0,
       lastPressAt: 0,
+      ignoredFirstRed: false,
       keyHitboxes: [],
       barBounds: null,
     };
 
     function handleVirtualKeyPress(key) {
+      // Il primo rosso non conta: arma la tastiera senza scrivere la prima lettera
+      if (!virtualKeyboard.ignoredFirstRed) {
+        virtualKeyboard.ignoredFirstRed = true;
+        virtualKeyboard.activeKey = key;
+        virtualKeyboard.activeKeyUntil = performance.now() + 300;
+        virtualKeyboard.lastPressAt = performance.now();
+        appendLog("Primo rosso tastiera ignorato (inizializzazione).");
+        return;
+      }
+
       if (key === "⌫") {
         virtualKeyboard.typedText = virtualKeyboard.typedText.slice(0, -1);
       } else if (key === "SPAZIO") {
@@ -1292,6 +1303,7 @@
       lastTwoHandPinchDist: null,
       isHoveredByIndex: false,
       isRedClicked: false,
+      ignoredFirstRed: false,
       prevIndexInside: false,
       prevIndexY: null,
       lastClickToggleAt: 0,
@@ -1350,8 +1362,13 @@
           (!pinchRect.prevIndexInside || downwardTap) &&
           now - pinchRect.lastClickToggleAt > 350
         ) {
-          pinchRect.isRedClicked = !pinchRect.isRedClicked;
           pinchRect.lastClickToggleAt = now;
+          if (!pinchRect.ignoredFirstRed) {
+            pinchRect.ignoredFirstRed = true;
+            appendLog("Primo click rosso sul rettangolo ignorato.");
+            break;
+          }
+          pinchRect.isRedClicked = !pinchRect.isRedClicked;
           appendLog(
             `Click con l'indice sul rettangolo: stato rosso ${pinchRect.isRedClicked ? "ATTIVO" : "DISATTIVATO"}.`
           );
