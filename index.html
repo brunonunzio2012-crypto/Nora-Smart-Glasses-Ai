@@ -1044,7 +1044,7 @@
       grabbedByHandIndex: -1,
       offsetX: 0,
       offsetY: 0,
-      lastPinchDist: null,
+      lastTwoHandPinchDist: null,
       isHoveredByIndex: false,
       isRedClicked: false,
       prevIndexInside: false,
@@ -1126,51 +1126,67 @@
       if (!landmarksList || landmarksList.length === 0) {
         pinchRect.isGrabbed = false;
         pinchRect.grabbedByHandIndex = -1;
-        pinchRect.lastPinchDist = null;
+        pinchRect.lastTwoHandPinchDist = null;
         return;
       }
 
-      // Helper per leggere la punta del medio (landmark 12, con fallback alla base 9)
-      const getMiddlePoint = (hand) => hand?.[12] || hand?.[9] || null;
+      // Raccoglie i punti di pinch attivi (pollice 4 + indice 8) per ciascuna mano
+      const activePinches = [];
+      for (let i = 0; i < landmarksList.length; i++) {
+        const hand = landmarksList[i];
+        const thumb = hand?.[4];
+        const indexTip = hand?.[8];
+        if (!thumb || !indexTip) continue;
 
-      // Se una mano sta già afferrando il rettangolo, aggiorna posizione e zoom riferiti al medio
+        const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
+        if (dist <= PINCH_THRESHOLD * 1.45) {
+          activePinches.push({
+            handIndex: i,
+            px: (thumb.x + indexTip.x) * 0.5,
+            py: (thumb.y + indexTip.y) * 0.5,
+            dist,
+          });
+        }
+      }
+
+      // Zoom/dezoom a due mani: se i due pizzichi si allontanano -> zoom, se si avvicinano -> dezoom
+      if (activePinches.length >= 2) {
+        const p1 = activePinches[0];
+        const p2 = activePinches[1];
+        const betweenPinchesDist = Math.hypot(p2.px - p1.px, p2.py - p1.py);
+
+        if (pinchRect.lastTwoHandPinchDist && pinchRect.lastTwoHandPinchDist > 0.004) {
+          const deltaDist = betweenPinchesDist - pinchRect.lastTwoHandPinchDist;
+          const zoomFactor = 1 + deltaDist * 2.8;
+          const clampedZoom = Math.max(0.84, Math.min(1.18, zoomFactor));
+
+          const centerX = pinchRect.x + pinchRect.w * 0.5;
+          const centerY = pinchRect.y + pinchRect.h * 0.5;
+
+          const nextW = Math.max(MIN_RECT_W, Math.min(MAX_RECT_W, pinchRect.w * clampedZoom));
+          const nextH = Math.max(MIN_RECT_H, Math.min(MAX_RECT_H, pinchRect.h * clampedZoom));
+
+          pinchRect.w = nextW;
+          pinchRect.h = nextH;
+          pinchRect.x = Math.max(0.02, Math.min(0.98 - nextW, centerX - nextW * 0.5));
+          pinchRect.y = Math.max(0.02, Math.min(0.98 - nextH, centerY - nextH * 0.5));
+        }
+        pinchRect.lastTwoHandPinchDist = betweenPinchesDist;
+      } else {
+        pinchRect.lastTwoHandPinchDist = null;
+      }
+
+      // Se una mano sta già afferrando il rettangolo, aggiorna la posizione tramite trascinamento pinch
       if (pinchRect.isGrabbed && landmarksList[pinchRect.grabbedByHandIndex]) {
         const hand = landmarksList[pinchRect.grabbedByHandIndex];
         const thumb = hand[4];
         const indexTip = hand[8];
-        const middleTip = getMiddlePoint(hand);
-        if (thumb && indexTip && middleTip) {
+        if (thumb && indexTip) {
           const pinchDist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
-          // Distanza riferita al medio (media tra distanza medio-pollice e medio-indice)
-          const middleDist =
-            (Math.hypot(middleTip.x - thumb.x, middleTip.y - thumb.y) +
-              Math.hypot(middleTip.x - indexTip.x, middleTip.y - indexTip.y)) *
-            0.5;
-
           if (pinchDist <= PINCH_THRESHOLD * 2.8) {
             const px = (thumb.x + indexTip.x) * 0.5;
             const py = (thumb.y + indexTip.y) * 0.5;
 
-            // Zoom/dezoom riferito alla distanza con il medio: se aumenta -> zoom, se si accorcia -> dezoom
-            if (pinchRect.lastPinchDist && pinchRect.lastPinchDist > 0.004) {
-              const deltaMiddleDist = middleDist - pinchRect.lastPinchDist;
-              const zoomFactor = 1 + deltaMiddleDist * 4.5;
-              const clampedZoom = Math.max(0.82, Math.min(1.22, zoomFactor));
-
-              const centerX = pinchRect.x + pinchRect.w * 0.5;
-              const centerY = pinchRect.y + pinchRect.h * 0.5;
-
-              const nextW = Math.max(MIN_RECT_W, Math.min(MAX_RECT_W, pinchRect.w * clampedZoom));
-              const nextH = Math.max(MIN_RECT_H, Math.min(MAX_RECT_H, pinchRect.h * clampedZoom));
-
-              pinchRect.w = nextW;
-              pinchRect.h = nextH;
-              pinchRect.x = centerX - nextW * 0.5;
-              pinchRect.y = centerY - nextH * 0.5;
-            }
-            pinchRect.lastPinchDist = middleDist;
-
-            // Mantiene il rettangolo ancorato al punto medio tra pollice e indice durante il movimento
             pinchRect.x = Math.max(0.02, Math.min(0.98 - pinchRect.w, px - pinchRect.w * 0.5));
             pinchRect.y = Math.max(0.02, Math.min(0.98 - pinchRect.h, py - pinchRect.h * 0.5));
             return;
@@ -1178,38 +1194,23 @@
         }
         pinchRect.isGrabbed = false;
         pinchRect.grabbedByHandIndex = -1;
-        pinchRect.lastPinchDist = null;
       }
 
-      // Cerca una mano che stia pizzicando dentro o vicino al rettangolo
-      for (let i = 0; i < landmarksList.length; i++) {
-        const hand = landmarksList[i];
-        const thumb = hand[4];
-        const indexTip = hand[8];
-        const middleTip = getMiddlePoint(hand);
-        if (!thumb || !indexTip) continue;
-
-        const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
-        const px = (thumb.x + indexTip.x) * 0.5;
-        const py = (thumb.y + indexTip.y) * 0.5;
-
+      // Cerca una mano che stia pizzicando dentro o vicino al rettangolo per trascinarlo
+      for (const pinch of activePinches) {
+        if (pinch.dist > PINCH_THRESHOLD) continue;
         const pad = 0.04;
         const insideRect =
-          px >= pinchRect.x - pad &&
-          px <= pinchRect.x + pinchRect.w + pad &&
-          py >= pinchRect.y - pad &&
-          py <= pinchRect.y + pinchRect.h + pad;
+          pinch.px >= pinchRect.x - pad &&
+          pinch.px <= pinchRect.x + pinchRect.w + pad &&
+          pinch.py >= pinchRect.y - pad &&
+          pinch.py <= pinchRect.y + pinchRect.h + pad;
 
-        if (dist <= PINCH_THRESHOLD && insideRect) {
+        if (insideRect) {
           pinchRect.isGrabbed = true;
-          pinchRect.grabbedByHandIndex = i;
-          pinchRect.offsetX = px - pinchRect.x;
-          pinchRect.offsetY = py - pinchRect.y;
-          pinchRect.lastPinchDist = middleTip
-            ? (Math.hypot(middleTip.x - thumb.x, middleTip.y - thumb.y) +
-                Math.hypot(middleTip.x - indexTip.x, middleTip.y - indexTip.y)) *
-              0.5
-            : dist;
+          pinchRect.grabbedByHandIndex = pinch.handIndex;
+          pinchRect.offsetX = pinch.px - pinchRect.x;
+          pinchRect.offsetY = pinch.py - pinchRect.y;
           break;
         }
       }
@@ -1255,8 +1256,10 @@
       targetCtx.font = "600 13px Inter, system-ui, sans-serif";
       targetCtx.textAlign = "center";
       targetCtx.textBaseline = "middle";
-      const labelText = pinchRect.isGrabbed
-        ? "Trascina / Zoom con pinch"
+      const labelText = pinchRect.lastTwoHandPinchDist !== null
+        ? "Zoom / Dezoom a 2 mani"
+        : pinchRect.isGrabbed
+        ? "Trascina con pinch"
         : pinchRect.isRedClicked
         ? "Cliccato con indice (Rosso)"
         : pinchRect.isHoveredByIndex
@@ -1286,6 +1289,8 @@
         drawingUtils = new DrawingUtils(ctx);
       }
 
+      const activePinchCenters = [];
+
       for (const landmarks of handsLandmarks) {
         if (drawStyle === "silhouette" || drawStyle === "hybrid") {
           drawUnifiedHandSilhouette(ctx, landmarks, canvasW, canvasH);
@@ -1299,26 +1304,44 @@
           drawingUtils.drawLandmarks(landmarks, {
             color: "#f8fafc",
             lineWidth: perfProfile === "turbo60" ? 1.5 : 2,
-        // Evidenzia pollice (4), indice (8) e medio (12) per rendere visibili pinch e riferimento zoom
+          });
+        }
+
+        // Evidenzia il pinch (pollice 4 + indice 8) di ciascuna mano
         const thumb = landmarks[4];
         const indexTip = landmarks[8];
-        const middleTip = landmarks[12];
         if (thumb && indexTip) {
           const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
-          const isPinching = dist <= PINCH_THRESHOLD;
+          const isPinching = dist <= PINCH_THRESHOLD * 1.45;
+          if (isPinching) {
+            activePinchCenters.push({
+              x: ((thumb.x + indexTip.x) * 0.5) * canvasW,
+              y: ((thumb.y + indexTip.y) * 0.5) * canvasH,
+            });
+          }
           ctx.save();
           ctx.beginPath();
           ctx.moveTo(thumb.x * canvasW, thumb.y * canvasH);
           ctx.lineTo(indexTip.x * canvasW, indexTip.y * canvasH);
-          if (middleTip) {
-            ctx.lineTo(middleTip.x * canvasW, middleTip.y * canvasH);
-          }
           ctx.lineWidth = isPinching ? 3.5 : 1.5;
           ctx.setLineDash(isPinching ? [] : [5, 5]);
           ctx.strokeStyle = isPinching ? "#facc15" : "rgba(148, 163, 184, 0.65)";
           ctx.stroke();
           ctx.restore();
         }
+      }
+
+      // Collega visivamente i due punti di pinch quando entrambe le mani stanno pizzicando
+      if (activePinchCenters.length >= 2) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(activePinchCenters[0].x, activePinchCenters[0].y);
+        ctx.lineTo(activePinchCenters[1].x, activePinchCenters[1].y);
+        ctx.lineWidth = 3;
+        ctx.setLineDash([7, 5]);
+        ctx.strokeStyle = "#facc15";
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
