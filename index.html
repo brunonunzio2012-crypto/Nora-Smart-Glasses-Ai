@@ -195,7 +195,7 @@
           <div id="stage-frame" class="relative w-full aspect-video max-h-[75vh] bg-slate-950 checkerboard-bg flex items-center justify-center overflow-hidden">
             <video id="video" autoplay playsinline muted class="w-full h-full object-contain transition-transform duration-200"></video>
             <img id="static-image" alt="Anteprima immagine mano" class="hidden w-full h-full object-contain" />
-            <canvas id="canvas" class="absolute inset-0 w-full h-full object-contain pointer-events-auto transition-transform duration-200"></canvas>
+            <canvas id="canvas" class="absolute inset-0 w-full h-full object-contain pointer-events-none transition-transform duration-200"></canvas>
 
             <!-- Overlay placeholder quando la fotocamera è spenta o in errore -->
             <div id="stage-placeholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950/85 backdrop-blur-xs">
@@ -656,13 +656,13 @@
         computeKeyboardLayout(canvasW, canvasH);
       }
 
+      const now = performance.now();
       let foundKey = null;
 
       for (const hand of landmarksList) {
         const indexTip = hand?.[8];
         if (!indexTip) continue;
-        const normX = isMirrored ? 1 - indexTip.x : indexTip.x;
-        const px = normX * canvasW;
+        const px = indexTip.x * canvasW;
         const py = indexTip.y * canvasH;
 
         const hit = virtualKeyboard.keyHitboxes.find(
@@ -671,6 +671,9 @@
 
         if (hit) {
           foundKey = hit.key;
+          if (now - virtualKeyboard.lastPressAt > 420) {
+            handleVirtualKeyPress(hit.key);
+          }
           break;
         }
       }
@@ -688,10 +691,6 @@
       }
 
       targetCtx.save();
-      if (isMirrored) {
-        targetCtx.translate(canvasW, 0);
-        targetCtx.scale(-1, 1);
-      }
       targetCtx.beginPath();
       targetCtx.roundRect(kbX, kbY, kbW, kbH, 14);
       targetCtx.fillStyle = "rgba(15, 23, 42, 0.86)";
@@ -716,7 +715,7 @@
       targetCtx.textAlign = "left";
       targetCtx.textBaseline = "middle";
       targetCtx.fillText(
-        singleLineText ? `${singleLineText}_` : "Clicca o tocca i tasti per scrivere...",
+        singleLineText ? `${singleLineText}_` : "Tocca i tasti con l'indice o con il mouse...",
         bar.x + 10,
         bar.y + bar.h * 0.5
       );
@@ -763,7 +762,7 @@
 
       const normX = (event.clientX - rect.left) / rect.width;
       const normY = (event.clientY - rect.top) / rect.height;
-      const cx = normX * els.canvas.width;
+      const cx = (isMirrored ? 1 - normX : normX) * els.canvas.width;
       const cy = normY * els.canvas.height;
 
       if (virtualKeyboard.keyHitboxes.length === 0) {
@@ -1958,17 +1957,14 @@
     }
 
     /**
-     * Alterna il mirroring orizzontale su video e immagine, mantenendo la tastiera dritta.
+     * Mostra o nasconde la tastiera virtuale interattiva sul canvas.
      */
-    function toggleMirror() {
-      isMirrored = !isMirrored;
-      const transformVal = isMirrored ? "scaleX(-1)" : "scaleX(1)";
-      els.video.style.transform = transformVal;
-      els.staticImage.style.transform = transformVal;
-      if (els.mirrorBtn) {
-        els.mirrorBtn.textContent = `Specchia: ${isMirrored ? "ON" : "OFF"}`;
+    function toggleVirtualKeyboard() {
+      virtualKeyboard.enabled = !virtualKeyboard.enabled;
+      if (els.keyboardToggleLabel) {
+        els.keyboardToggleLabel.textContent = `Tastiera: ${virtualKeyboard.enabled ? "ON" : "OFF"}`;
       }
-      appendLog(`Mirroring orizzontale: ${isMirrored ? "ON" : "OFF"}.`);
+      appendLog(`Tastiera virtuale: ${virtualKeyboard.enabled ? "ON" : "OFF"}.`);
 
       if (activeStaticMode && lastStaticLandmarks) {
         drawHandLandmarks({ landmarks: lastStaticLandmarks });
