@@ -1035,6 +1035,7 @@
       grabbedByHandIndex: -1,
       offsetX: 0,
       offsetY: 0,
+      isHoveredByIndex: false,
       isRedClicked: false,
       prevIndexInside: false,
       prevIndexY: null,
@@ -1044,12 +1045,12 @@
     const PINCH_THRESHOLD = 0.065;
 
     /**
-     * Rileva un "click" con la punta dell'indice (landmark 8) sul rettangolo:
-     * quando l'indice entra o scende rapidamente dentro il rettangolo senza essere in pinch,
-     * alterna o attiva lo stato rosso del rettangolo.
+     * Rileva il passaggio dell'indice (landmark 8) sopra il rettangolo (hover viola)
+     * e un eventuale "click" con l'indice sul rettangolo per alternare lo stato rosso.
      */
     function updateIndexClickRectangle(landmarksList) {
       if (!landmarksList || landmarksList.length === 0) {
+        pinchRect.isHoveredByIndex = false;
         pinchRect.prevIndexInside = false;
         pinchRect.prevIndexY = null;
         return;
@@ -1101,6 +1102,7 @@
         pinchRect.prevIndexY = iy;
       }
 
+      pinchRect.isHoveredByIndex = anyInside;
       pinchRect.prevIndexInside = anyInside;
     }
 
@@ -1174,21 +1176,31 @@
       targetCtx.beginPath();
       targetCtx.roundRect(rx, ry, rw, rh, radius);
 
-      if (pinchRect.isRedClicked) {
+      if (pinchRect.isGrabbed) {
+        targetCtx.fillStyle = "rgba(250, 204, 21, 0.28)";
+        targetCtx.lineWidth = 4;
+        targetCtx.strokeStyle = "#facc15";
+      } else if (pinchRect.isRedClicked) {
         targetCtx.fillStyle = "rgba(239, 68, 68, 0.34)";
-        targetCtx.lineWidth = pinchRect.isGrabbed ? 4 : 3;
-        targetCtx.strokeStyle = "#ef4444";
+        targetCtx.lineWidth = pinchRect.isHoveredByIndex ? 4 : 3;
+        targetCtx.strokeStyle = pinchRect.isHoveredByIndex ? "#f87171" : "#ef4444";
+      } else if (pinchRect.isHoveredByIndex) {
+        targetCtx.fillStyle = "rgba(168, 85, 247, 0.34)";
+        targetCtx.lineWidth = 3.5;
+        targetCtx.strokeStyle = "#c084fc";
       } else {
-        targetCtx.fillStyle = pinchRect.isGrabbed
-          ? "rgba(250, 204, 21, 0.28)"
-          : "rgba(59, 130, 246, 0.20)";
-        targetCtx.lineWidth = pinchRect.isGrabbed ? 4 : 2.5;
-        targetCtx.strokeStyle = pinchRect.isGrabbed ? "#facc15" : "#60a5fa";
+        targetCtx.fillStyle = "rgba(59, 130, 246, 0.20)";
+        targetCtx.lineWidth = 2.5;
+        targetCtx.strokeStyle = "#60a5fa";
       }
       targetCtx.fill();
       targetCtx.stroke();
 
-      targetCtx.fillStyle = pinchRect.isRedClicked ? "#fecaca" : "#f8fafc";
+      targetCtx.fillStyle = pinchRect.isRedClicked
+        ? "#fecaca"
+        : pinchRect.isHoveredByIndex && !pinchRect.isGrabbed
+        ? "#f3e8ff"
+        : "#f8fafc";
       targetCtx.font = "600 13px Inter, system-ui, sans-serif";
       targetCtx.textAlign = "center";
       targetCtx.textBaseline = "middle";
@@ -1196,6 +1208,8 @@
         ? "Trascinato con pinch"
         : pinchRect.isRedClicked
         ? "Cliccato con indice (Rosso)"
+        : pinchRect.isHoveredByIndex
+        ? "Indice sopra (Viola)"
         : "Pizzica o tocca con indice";
       targetCtx.fillText(labelText, rx + rw * 0.5, ry + rh * 0.5);
       targetCtx.restore();
