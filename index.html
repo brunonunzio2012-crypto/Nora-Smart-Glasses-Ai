@@ -366,12 +366,29 @@
             <p class="text-[11px] text-slate-400">Soglia per mantenere il tracciamento tra un frame e il successivo.</p>
           </div>
 
-          <!-- Nota sullo stile di disegno (il selettore è nella barra del viewport) -->
+          <!-- Selettore Stile di Disegno -->
           <div class="pt-3 border-t border-slate-800 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium text-slate-200">Stile di disegno sul canvas</span>
+              <span id="draw-style-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                Silhouette Blu
+              </span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs">
+              <button type="button" data-style="silhouette" class="style-toggle-btn px-2.5 py-2 rounded-xl border border-sky-500/50 bg-sky-500/20 text-sky-200 font-semibold transition cursor-pointer">
+                Silhouette
+              </button>
+              <button type="button" data-style="hybrid" class="style-toggle-btn px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 font-medium transition cursor-pointer">
+                Silhouette + Punti
+              </button>
+              <button type="button" data-style="skeleton" class="style-toggle-btn px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 font-medium transition cursor-pointer">
+                Solo Scheletro
+              </button>
+            </div>
             <p class="text-[11px] text-slate-400">
               Contorno esterno <code class="text-slate-300">#0b1d51</code> e riempimento interno uniforme <code class="text-sky-300">rgba(56, 189, 248, 0.35)</code>.
             </p>
-          </div>
+          <!-- Selettore Stile di Disegno (spostato nella barra del viewport) -->
         </section>
 
         <!-- Pannello Diagnostica & Telemetria -->
@@ -1018,6 +1035,7 @@
       grabbedByHandIndex: -1,
       offsetX: 0,
       offsetY: 0,
+      lastPinchDist: null,
       isHoveredByIndex: false,
       isRedClicked: false,
       prevIndexInside: false,
@@ -1026,6 +1044,10 @@
     };
 
     const PINCH_THRESHOLD = 0.065;
+    const MIN_RECT_W = 0.10;
+    const MAX_RECT_W = 0.85;
+    const MIN_RECT_H = 0.09;
+    const MAX_RECT_H = 0.80;
 
     /**
      * Rileva il passaggio dell'indice (landmark 8) sopra il rettangolo (hover viola)
@@ -1095,19 +1117,41 @@
       if (!landmarksList || landmarksList.length === 0) {
         pinchRect.isGrabbed = false;
         pinchRect.grabbedByHandIndex = -1;
+        pinchRect.lastPinchDist = null;
         return;
       }
 
-      // Se una mano sta già afferrando il rettangolo, aggiorna la posizione finché il pinch resta attivo
+      // Se una mano sta già afferrando il rettangolo, aggiorna posizione e zoom finché il pinch resta attivo
       if (pinchRect.isGrabbed && landmarksList[pinchRect.grabbedByHandIndex]) {
         const hand = landmarksList[pinchRect.grabbedByHandIndex];
         const thumb = hand[4];
         const indexTip = hand[8];
         if (thumb && indexTip) {
           const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
-          if (dist <= PINCH_THRESHOLD * 1.25) {
+          if (dist <= PINCH_THRESHOLD * 1.35) {
             const px = (thumb.x + indexTip.x) * 0.5;
             const py = (thumb.y + indexTip.y) * 0.5;
+
+            // Calcola il fattore di zoom (allargamento/restringimento) confrontando la distanza attuale con quella precedente
+            if (pinchRect.lastPinchDist && pinchRect.lastPinchDist > 0.004) {
+              const rawRatio = dist / pinchRect.lastPinchDist;
+              const clampedRatio = Math.max(0.85, Math.min(1.18, rawRatio));
+
+              const centerX = pinchRect.x + pinchRect.w * 0.5;
+              const centerY = pinchRect.y + pinchRect.h * 0.5;
+
+              const nextW = Math.max(MIN_RECT_W, Math.min(MAX_RECT_W, pinchRect.w * clampedRatio));
+              const nextH = Math.max(MIN_RECT_H, Math.min(MAX_RECT_H, pinchRect.h * clampedRatio));
+
+              pinchRect.w = nextW;
+              pinchRect.h = nextH;
+              pinchRect.x = centerX - nextW * 0.5;
+              pinchRect.y = centerY - nextH * 0.5;
+              pinchRect.offsetX = px - pinchRect.x;
+              pinchRect.offsetY = py - pinchRect.y;
+            }
+            pinchRect.lastPinchDist = dist;
+
             const nextX = px - pinchRect.offsetX;
             const nextY = py - pinchRect.offsetY;
             pinchRect.x = Math.max(0.02, Math.min(0.98 - pinchRect.w, nextX));
@@ -1117,6 +1161,7 @@
         }
         pinchRect.isGrabbed = false;
         pinchRect.grabbedByHandIndex = -1;
+        pinchRect.lastPinchDist = null;
       }
 
       // Cerca una mano che stia pizzicando dentro o vicino al rettangolo
@@ -1142,6 +1187,7 @@
           pinchRect.grabbedByHandIndex = i;
           pinchRect.offsetX = px - pinchRect.x;
           pinchRect.offsetY = py - pinchRect.y;
+          pinchRect.lastPinchDist = dist;
           break;
         }
       }
@@ -1188,7 +1234,7 @@
       targetCtx.textAlign = "center";
       targetCtx.textBaseline = "middle";
       const labelText = pinchRect.isGrabbed
-        ? "Trascinato con pinch"
+        ? "Trascina / Zoom con pinch"
         : pinchRect.isRedClicked
         ? "Cliccato con indice (Rosso)"
         : pinchRect.isHoveredByIndex
