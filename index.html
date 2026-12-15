@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MediaPipe Hand Landmarker — Studio Interattivo</title>
+  <meta name="description" content="Applicazione web interattiva con MediaPipe HandLandmarker, fotocamera telefono, silhouette blu e rettangolo interattivo con pinch, zoom e click." />
+  <meta name="theme-color" content="#020617" />
+  <title>Hand Landmarker Studio — index.html</title>
   <!-- Caricamento di Tailwind CSS per una UI moderna, scura e responsiva -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -566,6 +568,13 @@
     window.addEventListener("unhandledrejection", (event) => {
       const reason = event?.reason?.message || event?.reason || "Promise rifiutata";
       appendLog(`[PROMISE] ${reason}`, "error");
+    });
+
+    // Rilascio pulito delle risorse (camera e animazione) alla chiusura o cambio pagina
+    window.addEventListener("pagehide", () => {
+      if (isRunning) {
+        stopCamera();
+      }
     });
 
     // Metriche prestazioni
