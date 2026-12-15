@@ -1137,34 +1137,33 @@
         const indexTip = hand[8];
         if (thumb && indexTip) {
           const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
-          if (dist <= PINCH_THRESHOLD * 1.35) {
+          // Consente l'azione finché la mano resta in modalità pinch/spread (distanza entro soglia estesa)
+          if (dist <= PINCH_THRESHOLD * 2.8) {
             const px = (thumb.x + indexTip.x) * 0.5;
             const py = (thumb.y + indexTip.y) * 0.5;
 
-            // Calcola il fattore di zoom (allargamento/restringimento) confrontando la distanza attuale con quella precedente
+            // Se la distanza tra indice e pollice aumenta -> zoom (ingrandisce); se si accorcia -> dezoom (restringe)
             if (pinchRect.lastPinchDist && pinchRect.lastPinchDist > 0.004) {
-              const rawRatio = dist / pinchRect.lastPinchDist;
-              const clampedRatio = Math.max(0.85, Math.min(1.18, rawRatio));
+              const deltaDist = dist - pinchRect.lastPinchDist;
+              const zoomFactor = 1 + deltaDist * 4.5;
+              const clampedZoom = Math.max(0.82, Math.min(1.22, zoomFactor));
 
               const centerX = pinchRect.x + pinchRect.w * 0.5;
               const centerY = pinchRect.y + pinchRect.h * 0.5;
 
-              const nextW = Math.max(MIN_RECT_W, Math.min(MAX_RECT_W, pinchRect.w * clampedRatio));
-              const nextH = Math.max(MIN_RECT_H, Math.min(MAX_RECT_H, pinchRect.h * clampedRatio));
+              const nextW = Math.max(MIN_RECT_W, Math.min(MAX_RECT_W, pinchRect.w * clampedZoom));
+              const nextH = Math.max(MIN_RECT_H, Math.min(MAX_RECT_H, pinchRect.h * clampedZoom));
 
               pinchRect.w = nextW;
               pinchRect.h = nextH;
               pinchRect.x = centerX - nextW * 0.5;
               pinchRect.y = centerY - nextH * 0.5;
-              pinchRect.offsetX = px - pinchRect.x;
-              pinchRect.offsetY = py - pinchRect.y;
             }
             pinchRect.lastPinchDist = dist;
 
-            const nextX = px - pinchRect.offsetX;
-            const nextY = py - pinchRect.offsetY;
-            pinchRect.x = Math.max(0.02, Math.min(0.98 - pinchRect.w, nextX));
-            pinchRect.y = Math.max(0.02, Math.min(0.98 - pinchRect.h, nextY));
+            // Mantiene il rettangolo ancorato al punto medio tra pollice e indice durante il movimento
+            pinchRect.x = Math.max(0.02, Math.min(0.98 - pinchRect.w, px - pinchRect.w * 0.5));
+            pinchRect.y = Math.max(0.02, Math.min(0.98 - pinchRect.h, py - pinchRect.h * 0.5));
             return;
           }
         }
