@@ -1971,7 +1971,6 @@
       isMirrored = !isMirrored;
       const transformVal = isMirrored ? "scaleX(-1)" : "scaleX(1)";
       els.video.style.transform = transformVal;
-      els.canvas.style.transform = transformVal;
       if (els.mirrorBtn) {
         els.mirrorBtn.textContent = `Specchia: ${isMirrored ? "ON" : "OFF"}`;
       }
