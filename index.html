@@ -252,9 +252,13 @@
               </label>
 
               <button id="demo-hand-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-sky-950/70 hover:bg-sky-900/70 text-sky-200 border border-sky-500/40 font-medium text-xs sm:text-sm transition cursor-pointer">
-                <span>Sagoma demo</span>
-              </button>
-            </div>
+            <span>Sagoma demo</span>
+          </button>
+
+          <button id="keyboard-toggle-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-violet-950/75 hover:bg-violet-900/75 text-violet-200 border border-violet-500/40 font-medium text-xs sm:text-sm transition cursor-pointer" title="Mostra o nascondi la tastiera interattiva sul canvas">
+            <span id="keyboard-toggle-label">Tastiera: ON</span>
+          </button>
+        </div>
 
             <div class="text-xs text-slate-400 flex items-center gap-3 font-mono">
               <span class="inline-flex items-center gap-1.5">
@@ -503,6 +507,8 @@
       snapBtn: document.getElementById("snap-btn"),
       imageUpload: document.getElementById("image-upload"),
       demoHandBtn: document.getElementById("demo-hand-btn"),
+      keyboardToggleBtn: document.getElementById("keyboard-toggle-btn"),
+      keyboardToggleLabel: document.getElementById("keyboard-toggle-label"),
       drawStyleBadge: document.getElementById("draw-style-badge"),
       styleToggleBtns: document.querySelectorAll(".style-toggle-btn"),
       perfProfileBtn: document.getElementById("perf-profile-btn"),
@@ -558,6 +564,223 @@
     let activeStaticMode = null; // null | "image" | "demo"
     let lastStaticLandmarks = null;
     let lastDetailsRenderTime = 0;
+
+    // Stato tastiera virtuale interattiva sul canvas (azionabile con indice 8 o click/tap)
+    const virtualKeyboard = {
+      enabled: true,
+      typedText: "",
+      rows: [
+        ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+        ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+        ["Z", "X", "C", "V", "B", "N", "M", "⌫"],
+        ["SPAZIO", "INVIO", "SVUOTA"],
+      ],
+      hoveredKey: null,
+      activeKey: null,
+      activeKeyUntil: 0,
+      lastPressAt: 0,
+      keyHitboxes: [],
+      barBounds: null,
+    };
+
+    function handleVirtualKeyPress(key) {
+      if (key === "⌫") {
+        virtualKeyboard.typedText = virtualKeyboard.typedText.slice(0, -1);
+      } else if (key === "SPAZIO") {
+        virtualKeyboard.typedText += " ";
+      } else if (key === "INVIO") {
+        virtualKeyboard.typedText += "\n";
+      } else if (key === "SVUOTA") {
+        virtualKeyboard.typedText = "";
+      } else {
+        virtualKeyboard.typedText += key.toLowerCase();
+      }
+      virtualKeyboard.activeKey = key;
+      virtualKeyboard.activeKeyUntil = performance.now() + 220;
+      virtualKeyboard.lastPressAt = performance.now();
+    }
+
+    function computeKeyboardLayout(canvasW, canvasH) {
+      const kbW = Math.min(canvasW * 0.88, 760);
+      const kbX = (canvasW - kbW) * 0.5;
+      const kbH = Math.min(canvasH * 0.34, 215);
+      const kbY = canvasH - kbH - Math.max(12, canvasH * 0.03);
+
+      const barH = Math.max(28, Math.min(36, kbH * 0.17));
+      const pad = 6;
+      const gap = 5;
+      const rowsTop = kbY + barH + pad + 4;
+      const rowsHeight = kbH - (rowsTop - kbY) - pad;
+      const rowH = Math.max(22, (rowsHeight - gap * (virtualKeyboard.rows.length - 1)) / virtualKeyboard.rows.length);
+
+      virtualKeyboard.barBounds = {
+        x: kbX + pad,
+        y: kbY + pad,
+        w: kbW - pad * 2,
+        h: barH,
+      };
+
+      const hitboxes = [];
+      virtualKeyboard.rows.forEach((row, rIdx) => {
+        const y = rowsTop + rIdx * (rowH + gap);
+        const totalUnits = row.reduce((acc, k) => {
+          if (k === "SPAZIO") return acc + 3.2;
+          if (k === "INVIO" || k === "SVUOTA") return acc + 1.8;
+          if (k === "⌫") return acc + 1.5;
+          return acc + 1;
+        }, 0);
+        const usableW = kbW - pad * 2 - gap * (row.length - 1);
+        const unitW = usableW / totalUnits;
+
+        let curX = kbX + pad;
+        for (const k of row) {
+          const units =
+            k === "SPAZIO" ? 3.2 : k === "INVIO" || k === "SVUOTA" ? 1.8 : k === "⌫" ? 1.5 : 1;
+          const w = unitW * units;
+          hitboxes.push({ key: k, x: curX, y, w, h: rowH });
+          curX += w + gap;
+        }
+      });
+
+      virtualKeyboard.keyHitboxes = hitboxes;
+      return { kbX, kbY, kbW, kbH };
+    }
+
+    function updateVirtualKeyboardByIndex(landmarksList, canvasW, canvasH) {
+      if (!virtualKeyboard.enabled || !landmarksList || landmarksList.length === 0) {
+        virtualKeyboard.hoveredKey = null;
+        return;
+      }
+
+      if (virtualKeyboard.keyHitboxes.length === 0) {
+        computeKeyboardLayout(canvasW, canvasH);
+      }
+
+      const now = performance.now();
+      let foundKey = null;
+
+      for (const hand of landmarksList) {
+        const indexTip = hand?.[8];
+        if (!indexTip) continue;
+        const px = indexTip.x * canvasW;
+        const py = indexTip.y * canvasH;
+
+        const hit = virtualKeyboard.keyHitboxes.find(
+          (hb) => px >= hb.x && px <= hb.x + hb.w && py >= hb.y && py <= hb.y + hb.h
+        );
+
+        if (hit) {
+          foundKey = hit.key;
+          if (now - virtualKeyboard.lastPressAt > 420) {
+            handleVirtualKeyPress(hit.key);
+          }
+          break;
+        }
+      }
+
+      virtualKeyboard.hoveredKey = foundKey;
+    }
+
+    function drawVirtualKeyboard(targetCtx, canvasW, canvasH) {
+      if (!virtualKeyboard.enabled || !targetCtx) return;
+
+      const { kbX, kbY, kbW, kbH } = computeKeyboardLayout(canvasW, canvasH);
+      const now = performance.now();
+      if (virtualKeyboard.activeKey && now > virtualKeyboard.activeKeyUntil) {
+        virtualKeyboard.activeKey = null;
+      }
+
+      targetCtx.save();
+      targetCtx.beginPath();
+      targetCtx.roundRect(kbX, kbY, kbW, kbH, 14);
+      targetCtx.fillStyle = "rgba(15, 23, 42, 0.86)";
+      targetCtx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+      targetCtx.lineWidth = 2;
+      targetCtx.fill();
+      targetCtx.stroke();
+
+      // Barra superiore di anteprima testo digitato
+      const bar = virtualKeyboard.barBounds;
+      targetCtx.beginPath();
+      targetCtx.roundRect(bar.x, bar.y, bar.w, bar.h, 8);
+      targetCtx.fillStyle = "rgba(2, 6, 23, 0.92)";
+      targetCtx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+      targetCtx.lineWidth = 1.5;
+      targetCtx.fill();
+      targetCtx.stroke();
+
+      const singleLineText = virtualKeyboard.typedText.replace(/\n/g, " ↵ ");
+      targetCtx.fillStyle = singleLineText ? "#f8fafc" : "#64748b";
+      targetCtx.font = "600 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+      targetCtx.textAlign = "left";
+      targetCtx.textBaseline = "middle";
+      targetCtx.fillText(
+        singleLineText ? `${singleLineText}_` : "Tocca i tasti con l'indice o con il mouse...",
+        bar.x + 10,
+        bar.y + bar.h * 0.5
+      );
+
+      // Disegno dei tasti
+      for (const hb of virtualKeyboard.keyHitboxes) {
+        const isPressed = virtualKeyboard.activeKey === hb.key;
+        const isHovered = virtualKeyboard.hoveredKey === hb.key;
+
+        targetCtx.beginPath();
+        targetCtx.roundRect(hb.x, hb.y, hb.w, hb.h, 7);
+        targetCtx.fillStyle = isPressed
+          ? "rgba(56, 189, 248, 0.55)"
+          : isHovered
+          ? "rgba(168, 85, 247, 0.42)"
+          : "rgba(30, 41, 59, 0.92)";
+        targetCtx.strokeStyle = isPressed
+          ? "#7dd3fc"
+          : isHovered
+          ? "#d8b4fe"
+          : "rgba(71, 85, 105, 0.7)";
+        targetCtx.lineWidth = isPressed || isHovered ? 2 : 1.2;
+        targetCtx.fill();
+        targetCtx.stroke();
+
+        targetCtx.fillStyle = "#f8fafc";
+        targetCtx.font =
+          hb.key.length > 1
+            ? "700 11px Inter, system-ui, sans-serif"
+            : "700 13px Inter, system-ui, sans-serif";
+        targetCtx.textAlign = "center";
+        targetCtx.textBaseline = "middle";
+        targetCtx.fillText(hb.key, hb.x + hb.w * 0.5, hb.y + hb.h * 0.5);
+      }
+
+      targetCtx.restore();
+    }
+
+    // Supporto click/tap diretto sui tasti della tastiera virtuale sul canvas
+    els.canvas?.addEventListener("click", (event) => {
+      if (!virtualKeyboard.enabled) return;
+      const rect = els.canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const normX = (event.clientX - rect.left) / rect.width;
+      const normY = (event.clientY - rect.top) / rect.height;
+      const cx = (isMirrored ? 1 - normX : normX) * els.canvas.width;
+      const cy = normY * els.canvas.height;
+
+      if (virtualKeyboard.keyHitboxes.length === 0) {
+        computeKeyboardLayout(els.canvas.width, els.canvas.height);
+      }
+
+      const hit = virtualKeyboard.keyHitboxes.find(
+        (hb) => cx >= hb.x && cx <= hb.x + hb.w && cy >= hb.y && cy <= hb.y + hb.h
+      );
+      if (hit) {
+        handleVirtualKeyPress(hit.key);
+        if (activeStaticMode === "demo" && lastStaticLandmarks) {
+          drawHandLandmarks({ landmarks: lastStaticLandmarks });
+        } else if (activeStaticMode === "image" && lastStaticLandmarks) {
+          drawHandLandmarks({ landmarks: lastStaticLandmarks });
+        }
+      }
+    });
 
     // Gestore errori globale per registrare eventuali eccezioni non catturate nel log diagnostico
     window.addEventListener("error", (event) => {
@@ -1282,6 +1505,8 @@
       const handsLandmarks = result?.landmarks ?? [];
       updatePinchRectangle(handsLandmarks);
       drawPinchRectangle(ctx, canvasW, canvasH);
+      updateVirtualKeyboardByIndex(handsLandmarks, canvasW, canvasH);
+      drawVirtualKeyboard(ctx, canvasW, canvasH);
 
       if (handsLandmarks.length === 0) return;
 
@@ -1732,6 +1957,21 @@
     }
 
     /**
+     * Mostra o nasconde la tastiera virtuale interattiva sul canvas.
+     */
+    function toggleVirtualKeyboard() {
+      virtualKeyboard.enabled = !virtualKeyboard.enabled;
+      if (els.keyboardToggleLabel) {
+        els.keyboardToggleLabel.textContent = `Tastiera: ${virtualKeyboard.enabled ? "ON" : "OFF"}`;
+      }
+      appendLog(`Tastiera virtuale: ${virtualKeyboard.enabled ? "ON" : "OFF"}.`);
+
+      if (activeStaticMode && lastStaticLandmarks) {
+        drawHandLandmarks({ landmarks: lastStaticLandmarks });
+      }
+    }
+
+    /**
      * Cambia fotocamera tra posteriore ("environment") e anteriore ("user").
      */
     function switchCameraFacing() {
@@ -1800,6 +2040,7 @@
     els.snapBtn?.addEventListener("click", takeSnapshot);
     els.perfProfileBtn?.addEventListener("click", togglePerfProfile);
     els.mirrorBtn?.addEventListener("click", toggleMirror);
+    els.keyboardToggleBtn?.addEventListener("click", toggleVirtualKeyboard);
     els.switchCameraBtn?.addEventListener("click", switchCameraFacing);
     els.imageUpload?.addEventListener("change", handleImageUpload);
     els.demoHandBtn?.addEventListener("click", showDemoHand);
