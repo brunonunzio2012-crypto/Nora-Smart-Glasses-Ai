@@ -558,7 +558,6 @@
     let activeStaticMode = null; // null | "image" | "demo"
     let lastStaticLandmarks = null;
     let lastDetailsRenderTime = 0;
-    let audioCtx = null;
     const popEffects = [];
 
     // Gestore errori globale per registrare eventuali eccezioni non catturate nel log diagnostico
@@ -1049,11 +1048,8 @@
       lastTwoHandPinchDist: null,
       isHoveredByIndex: false,
       firstHoverCompleted: false,
-      prevIndexInside: false,
-      prevIndexY: null,
-      prevThumbIndexDist: null,
-      prevHandAnchorPos: null,
-      thumbFlickState: null,
+      prevIndexPos: null,
+      indexMoveState: null,
       lastPopTime: 0,
       popFromPurple: false,
     };
@@ -1067,53 +1063,20 @@
     const POP_RECT_FLASH_MS = 280;
 
     /**
-     * Riproduce un leggero suono sintetico di scoppietto tramite Web Audio API.
+     * Crea un mini effetto visivo di scoppietto scalato in base all'intensità del movimento dell'indice.
      */
-    function playPopSound() {
-      try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return;
-        if (!audioCtx) {
-          audioCtx = new AudioContextClass();
-        }
-        if (audioCtx.state === "suspended") {
-          audioCtx.resume().catch(() => {});
-        }
-
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(240, now);
-        osc.frequency.exponentialRampToValueAtTime(760, now + 0.045);
-
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.14, now + 0.008);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + 0.07);
-      } catch (_) {
-        // Ignora eventuali restrizioni audio del browser
-      }
-    }
-
-    /**
-     * Crea un mini effetto visivo di scoppietto con particelle e anello in espansione.
-     */
-    function spawnPopEffect(normX, normY) {
+    function spawnPopEffect(normX, normY, intensity = 1) {
       const now = performance.now();
+      const clampedIntensity = Math.max(0.65, Math.min(2.2, intensity));
       const particles = [];
-      const count = 10;
+      const count = Math.round(8 + clampedIntensity * 5);
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
-        const speed = 0.04 + Math.random() * 0.08;
+        const speed = (0.035 + Math.random() * 0.07) * clampedIntensity;
         particles.push({
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          radius: 2.2 + Math.random() * 2.2,
+          radius: (2.0 + Math.random() * 2.0) * Math.sqrt(clampedIntensity),
           color: i % 2 === 0 ? "#c084fc" : "#38bdf8",
         });
       }
@@ -1121,11 +1084,11 @@
       popEffects.push({
         x: normX,
         y: normY,
+        intensity: clampedIntensity,
         startTime: now,
-        duration: 280,
+        duration: Math.round(240 + clampedIntensity * 70),
         particles,
       });
-      playPopSound();
     }
 
     /**
@@ -1148,13 +1111,14 @@
         const alpha = 1 - progress;
         const cx = fx.x * canvasW;
         const cy = fx.y * canvasH;
+        const scale = fx.intensity || 1;
 
         targetCtx.save();
-        // Anello di scoppietto
+        // Anello di scoppietto proporzionale all'intensità del movimento dell'indice
         targetCtx.beginPath();
-        targetCtx.arc(cx, cy, 8 + easeOut * 28, 0, Math.PI * 2);
+        targetCtx.arc(cx, cy, (7 + easeOut * 24) * scale, 0, Math.PI * 2);
         targetCtx.strokeStyle = `rgba(192, 132, 252, ${alpha * 0.85})`;
-        targetCtx.lineWidth = Math.max(1, 3 * (1 - progress));
+        targetCtx.lineWidth = Math.max(1, 2.8 * scale * (1 - progress));
         targetCtx.stroke();
 
         // Scintille/particelle radiali
@@ -1172,34 +1136,14 @@
     }
 
     /**
-     * Calcola un punto di riferimento stabile del corpo/palmo della mano (polso 0 + nocche 5, 9, 13, 17)
-     * per distinguere il movimento isolato dell'indice dallo spostamento dell'intera mano.
-     */
-    function getHandAnchorPoint(hand) {
-      const anchors = [0, 5, 9, 13, 17]
-        .map((idx) => hand?.[idx])
-        .filter((pt) => pt && typeof pt.x === "number" && typeof pt.y === "number");
-      if (anchors.length === 0) return null;
-      const sum = anchors.reduce(
-        (acc, pt) => ({ x: acc.x + pt.x, y: acc.y + pt.y }),
-        { x: 0, y: 0 }
-      );
-      return { x: sum.x / anchors.length, y: sum.y / anchors.length };
-    }
-
-    /**
      * Rileva se la punta dell'indice (landmark 8) appartiene al rettangolo (viola)
-     * e scatena un effetto di scoppietto quando la mano resta ferma ma l'indice si avvicina
-     * e si allontana velocemente dal pollice (landmark 4).
+     * e fa variare lo scoppietto esclusivamente in base al movimento dell'indice.
      */
     function updateIndexClickRectangle(landmarksList) {
       if (!landmarksList || landmarksList.length === 0) {
         pinchRect.isHoveredByIndex = false;
-        pinchRect.prevIndexInside = false;
-        pinchRect.prevIndexY = null;
-        pinchRect.prevThumbIndexDist = null;
-        pinchRect.prevHandAnchorPos = null;
-        pinchRect.thumbFlickState = null;
+        pinchRect.prevIndexPos = null;
+        pinchRect.indexMoveState = null;
         return;
       }
 
@@ -1208,16 +1152,11 @@
 
       for (let i = 0; i < landmarksList.length; i++) {
         const hand = landmarksList[i];
-        const thumbTip = hand?.[4];
         const indexTip = hand?.[8];
         if (!indexTip) continue;
 
         const ix = indexTip.x;
         const iy = indexTip.y;
-        const anchor = getHandAnchorPoint(hand);
-        const thumbIndexDist = thumbTip
-          ? Math.hypot(indexTip.x - thumbTip.x, indexTip.y - thumbTip.y)
-          : null;
 
         const insideNow =
           ix >= pinchRect.x &&
@@ -1233,67 +1172,58 @@
           }
         }
 
-        if (
-          anchor &&
-          thumbIndexDist !== null &&
-          pinchRect.prevHandAnchorPos &&
-          pinchRect.prevThumbIndexDist !== null
-        ) {
-          const handMoveDist = Math.hypot(
-            anchor.x - pinchRect.prevHandAnchorPos.x,
-            anchor.y - pinchRect.prevHandAnchorPos.y
+        if (pinchRect.prevIndexPos) {
+          const stepMove = Math.hypot(
+            ix - pinchRect.prevIndexPos.x,
+            iy - pinchRect.prevIndexPos.y
           );
-          const distDelta = thumbIndexDist - pinchRect.prevThumbIndexDist;
 
-          // La mano rimane ferma (piccolo spostamento dell'ancora del palmo)
-          const handIsStill = handMoveDist < 0.018;
-
-          if (!handIsStill) {
-            pinchRect.thumbFlickState = null;
-          } else if (!pinchRect.thumbFlickState) {
-            // Inizio avvicinamento rapido dell'indice al pollice (distanza in rapida diminuzione)
-            if (distDelta < -0.014) {
-              pinchRect.thumbFlickState = {
-                initialDist: pinchRect.prevThumbIndexDist,
-                minDist: thumbIndexDist,
+          if (!pinchRect.indexMoveState) {
+            if (stepMove > 0.012) {
+              pinchRect.indexMoveState = {
+                startX: pinchRect.prevIndexPos.x,
+                startY: pinchRect.prevIndexPos.y,
+                peakDisplacement: stepMove,
+                accumulatedMove: stepMove,
                 startTime: now,
               };
             }
           } else {
-            const flick = pinchRect.thumbFlickState;
-            // Scade se il gesto impiega troppo tempo
-            if (now - flick.startTime > 450) {
-              pinchRect.thumbFlickState = null;
+            const moveState = pinchRect.indexMoveState;
+            if (now - moveState.startTime > 420) {
+              pinchRect.indexMoveState = null;
             } else {
-              if (thumbIndexDist < flick.minDist) {
-                flick.minDist = thumbIndexDist;
+              moveState.accumulatedMove += stepMove;
+              const displacementFromStart = Math.hypot(
+                ix - moveState.startX,
+                iy - moveState.startY
+              );
+              if (displacementFromStart > moveState.peakDisplacement) {
+                moveState.peakDisplacement = displacementFromStart;
               }
-              const approachAmount = flick.initialDist - flick.minDist;
-              const reboundAmount = thumbIndexDist - flick.minDist;
 
-              // L'indice si è avvicinato velocemente al pollice e ora si è riallontanato velocemente
-              if (
-                approachAmount >= 0.022 &&
-                reboundAmount >= 0.022 &&
-                now - pinchRect.lastPopTime > 220
-              ) {
+              // L'indice si è mosso rapidamente e ha iniziato a invertire/tornare verso il punto di partenza
+              const returnedTowardStart =
+                moveState.peakDisplacement >= 0.022 &&
+                displacementFromStart < moveState.peakDisplacement * 0.68 &&
+                moveState.accumulatedMove >= 0.035;
+
+              if (returnedTowardStart && now - pinchRect.lastPopTime > 160) {
+                const intensity = Math.max(0.7, Math.min(2.2, moveState.accumulatedMove * 14));
                 pinchRect.lastPopTime = now;
                 pinchRect.popFromPurple = insideNow;
-                pinchRect.thumbFlickState = null;
-                spawnPopEffect(ix, iy);
-                appendLog("Indice avvicinato e allontanato velocemente dal pollice: scoppietto!");
+                pinchRect.indexMoveState = null;
+                spawnPopEffect(ix, iy, intensity);
+                appendLog(`Scoppietto da movimento indice (intensità ${intensity.toFixed(2)}).`);
               }
             }
           }
         }
 
-        pinchRect.prevIndexY = iy;
-        pinchRect.prevThumbIndexDist = thumbIndexDist;
-        pinchRect.prevHandAnchorPos = anchor ? { x: anchor.x, y: anchor.y } : null;
+        pinchRect.prevIndexPos = { x: ix, y: iy };
       }
 
       pinchRect.isHoveredByIndex = anyInside;
-      pinchRect.prevIndexInside = anyInside;
     }
 
     function updatePinchRectangle(landmarksList) {
