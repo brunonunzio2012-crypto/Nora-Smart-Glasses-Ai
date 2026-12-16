@@ -1050,6 +1050,8 @@
       firstHoverCompleted: false,
       prevIndexInside: false,
       prevIndexY: null,
+      prevIndexPos: null,
+      prevHandAnchorPos: null,
       lastClickToggleAt: 0,
     };
 
@@ -1060,15 +1062,32 @@
     const MAX_RECT_H = 0.80;
 
     /**
-     * Rileva il passaggio dell'indice (landmark 8) sopra il rettangolo (hover viola)
-     * e un eventuale "click" con l'indice sul rettangolo per alternare lo stato rosso
-     * solo dopo il primo passaggio sopra il rettangolo.
+     * Calcola un punto di riferimento stabile del corpo/palmo della mano (polso 0 + nocche 5, 9, 13, 17)
+     * per distinguere il movimento isolato dell'indice dallo spostamento dell'intera mano.
+     */
+    function getHandAnchorPoint(hand) {
+      const anchors = [0, 5, 9, 13, 17]
+        .map((idx) => hand?.[idx])
+        .filter((pt) => pt && typeof pt.x === "number" && typeof pt.y === "number");
+      if (anchors.length === 0) return null;
+      const sum = anchors.reduce(
+        (acc, pt) => ({ x: acc.x + pt.x, y: acc.y + pt.y }),
+        { x: 0, y: 0 }
+      );
+      return { x: sum.x / anchors.length, y: sum.y / anchors.length };
+    }
+
+    /**
+     * Rileva se la punta dell'indice (landmark 8) appartiene al rettangolo (viola)
+     * e attiva il click "tipo mouse" quando solo l'indice si muove mentre la mano rimane ferma.
      */
     function updateIndexClickRectangle(landmarksList) {
       if (!landmarksList || landmarksList.length === 0) {
         pinchRect.isHoveredByIndex = false;
         pinchRect.prevIndexInside = false;
         pinchRect.prevIndexY = null;
+        pinchRect.prevIndexPos = null;
+        pinchRect.prevHandAnchorPos = null;
         return;
       }
 
@@ -1083,6 +1102,7 @@
 
         const ix = indexTip.x;
         const iy = indexTip.y;
+        const anchor = getHandAnchorPoint(hand);
 
         const isPinchActive =
           thumb && Math.hypot(thumb.x - ix, thumb.y - iy) <= PINCH_THRESHOLD * 1.15;
@@ -1093,38 +1113,55 @@
           iy >= pinchRect.y &&
           iy <= pinchRect.y + pinchRect.h;
 
+        const indexMoveDist =
+          pinchRect.prevIndexPos
+            ? Math.hypot(ix - pinchRect.prevIndexPos.x, iy - pinchRect.prevIndexPos.y)
+            : 0;
+
+        const handMoveDist =
+          anchor && pinchRect.prevHandAnchorPos
+            ? Math.hypot(anchor.x - pinchRect.prevHandAnchorPos.x, anchor.y - pinchRect.prevHandAnchorPos.y)
+            : 0;
+
+        // Solo l'indice si muove se la punta sposta sensibilmente mentre l'ancora della mano resta ferma
+        const onlyIndexMoved =
+          indexMoveDist >= 0.014 && handMoveDist <= Math.max(0.006, indexMoveDist * 0.45);
+
         if (insideNow) {
           anyInside = true;
           if (!pinchRect.firstHoverCompleted) {
             pinchRect.firstHoverCompleted = true;
             pinchRect.prevIndexInside = true;
             pinchRect.prevIndexY = iy;
+            pinchRect.prevIndexPos = { x: ix, y: iy };
+            pinchRect.prevHandAnchorPos = anchor ? { x: anchor.x, y: anchor.y } : null;
             pinchRect.isHoveredByIndex = true;
-            appendLog("Primo passaggio dell'indice sul rettangolo: resta viola.");
+            appendLog("Punta dell'indice nel rettangolo: resta viola.");
             return;
           }
         }
-
-        const downwardTap =
-          pinchRect.prevIndexY !== null && iy - pinchRect.prevIndexY > 0.022;
 
         if (
           pinchRect.firstHoverCompleted &&
           !isPinchActive &&
           !pinchRect.isGrabbed &&
           insideNow &&
-          (!pinchRect.prevIndexInside || downwardTap) &&
+          onlyIndexMoved &&
           now - pinchRect.lastClickToggleAt > 350
         ) {
           pinchRect.lastClickToggleAt = now;
           pinchRect.isRedClicked = !pinchRect.isRedClicked;
           appendLog(
-            `Click con l'indice sul rettangolo: stato rosso ${pinchRect.isRedClicked ? "ATTIVO" : "DISATTIVATO"}.`
+            `Click tipo mouse (solo indice mosso, mano ferma): stato rosso ${pinchRect.isRedClicked ? "ATTIVO" : "DISATTIVATO"}.`
           );
+          pinchRect.prevIndexPos = { x: ix, y: iy };
+          pinchRect.prevHandAnchorPos = anchor ? { x: anchor.x, y: anchor.y } : null;
           break;
         }
 
         pinchRect.prevIndexY = iy;
+        pinchRect.prevIndexPos = { x: ix, y: iy };
+        pinchRect.prevHandAnchorPos = anchor ? { x: anchor.x, y: anchor.y } : null;
       }
 
       pinchRect.isHoveredByIndex = anyInside;
