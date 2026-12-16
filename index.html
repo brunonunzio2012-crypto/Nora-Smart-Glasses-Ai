@@ -1046,13 +1046,11 @@
       offsetY: 0,
       lastTwoHandPinchDist: null,
       isHoveredByIndex: false,
-      isRedClicked: false,
       firstHoverCompleted: false,
       prevIndexInside: false,
       prevIndexY: null,
       prevIndexPos: null,
       prevHandAnchorPos: null,
-      lastClickToggleAt: 0,
     };
 
     const PINCH_THRESHOLD = 0.065;
@@ -1079,7 +1077,7 @@
 
     /**
      * Rileva se la punta dell'indice (landmark 8) appartiene al rettangolo (viola)
-     * e attiva il click "tipo mouse" quando solo l'indice si muove mentre la mano rimane ferma.
+     * e aggiorna lo stato di hover isolando il movimento dell'indice rispetto alla mano.
      */
     function updateIndexClickRectangle(landmarksList) {
       if (!landmarksList || landmarksList.length === 0) {
@@ -1091,12 +1089,10 @@
         return;
       }
 
-      const now = performance.now();
       let anyInside = false;
 
       for (let i = 0; i < landmarksList.length; i++) {
         const hand = landmarksList[i];
-        const thumb = hand?.[4];
         const indexTip = hand?.[8];
         if (!indexTip) continue;
 
@@ -1104,59 +1100,18 @@
         const iy = indexTip.y;
         const anchor = getHandAnchorPoint(hand);
 
-        const isPinchActive =
-          thumb && Math.hypot(thumb.x - ix, thumb.y - iy) <= PINCH_THRESHOLD * 1.15;
-
         const insideNow =
           ix >= pinchRect.x &&
           ix <= pinchRect.x + pinchRect.w &&
           iy >= pinchRect.y &&
           iy <= pinchRect.y + pinchRect.h;
 
-        const indexMoveDist =
-          pinchRect.prevIndexPos
-            ? Math.hypot(ix - pinchRect.prevIndexPos.x, iy - pinchRect.prevIndexPos.y)
-            : 0;
-
-        const handMoveDist =
-          anchor && pinchRect.prevHandAnchorPos
-            ? Math.hypot(anchor.x - pinchRect.prevHandAnchorPos.x, anchor.y - pinchRect.prevHandAnchorPos.y)
-            : 0;
-
-        // Solo l'indice si muove se la punta sposta sensibilmente mentre l'ancora della mano resta ferma
-        const onlyIndexMoved =
-          indexMoveDist >= 0.014 && handMoveDist <= Math.max(0.006, indexMoveDist * 0.45);
-
         if (insideNow) {
           anyInside = true;
           if (!pinchRect.firstHoverCompleted) {
             pinchRect.firstHoverCompleted = true;
-            pinchRect.prevIndexInside = true;
-            pinchRect.prevIndexY = iy;
-            pinchRect.prevIndexPos = { x: ix, y: iy };
-            pinchRect.prevHandAnchorPos = anchor ? { x: anchor.x, y: anchor.y } : null;
-            pinchRect.isHoveredByIndex = true;
             appendLog("Punta dell'indice nel rettangolo: resta viola.");
-            return;
           }
-        }
-
-        if (
-          pinchRect.firstHoverCompleted &&
-          !isPinchActive &&
-          !pinchRect.isGrabbed &&
-          insideNow &&
-          onlyIndexMoved &&
-          now - pinchRect.lastClickToggleAt > 350
-        ) {
-          pinchRect.lastClickToggleAt = now;
-          pinchRect.isRedClicked = !pinchRect.isRedClicked;
-          appendLog(
-            `Click tipo mouse (solo indice mosso, mano ferma): stato rosso ${pinchRect.isRedClicked ? "ATTIVO" : "DISATTIVATO"}.`
-          );
-          pinchRect.prevIndexPos = { x: ix, y: iy };
-          pinchRect.prevHandAnchorPos = anchor ? { x: anchor.x, y: anchor.y } : null;
-          break;
         }
 
         pinchRect.prevIndexY = iy;
@@ -1280,10 +1235,6 @@
         targetCtx.fillStyle = "rgba(250, 204, 21, 0.28)";
         targetCtx.lineWidth = 4;
         targetCtx.strokeStyle = "#facc15";
-      } else if (pinchRect.isRedClicked) {
-        targetCtx.fillStyle = "rgba(239, 68, 68, 0.34)";
-        targetCtx.lineWidth = pinchRect.isHoveredByIndex ? 4 : 3;
-        targetCtx.strokeStyle = pinchRect.isHoveredByIndex ? "#f87171" : "#ef4444";
       } else if (pinchRect.isHoveredByIndex) {
         targetCtx.fillStyle = "rgba(168, 85, 247, 0.34)";
         targetCtx.lineWidth = 3.5;
@@ -1296,11 +1247,10 @@
       targetCtx.fill();
       targetCtx.stroke();
 
-      targetCtx.fillStyle = pinchRect.isRedClicked
-        ? "#fecaca"
-        : pinchRect.isHoveredByIndex && !pinchRect.isGrabbed
-        ? "#f3e8ff"
-        : "#f8fafc";
+      targetCtx.fillStyle =
+        pinchRect.isHoveredByIndex && !pinchRect.isGrabbed
+          ? "#f3e8ff"
+          : "#f8fafc";
       targetCtx.font = "600 13px Inter, system-ui, sans-serif";
       targetCtx.textAlign = "center";
       targetCtx.textBaseline = "middle";
@@ -1308,8 +1258,6 @@
         ? "Zoom / Dezoom a 2 mani"
         : pinchRect.isGrabbed
         ? "Trascina con pinch"
-        : pinchRect.isRedClicked
-        ? "Cliccato con indice (Rosso)"
         : pinchRect.isHoveredByIndex
         ? "Indice sopra (Viola)"
         : "Pizzica o tocca con indice";
