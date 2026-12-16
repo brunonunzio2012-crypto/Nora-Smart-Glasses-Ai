@@ -1055,6 +1055,7 @@
       prevHandAnchorPos: null,
       thumbFlickState: null,
       lastPopTime: 0,
+      popFromPurple: false,
     };
 
     const PINCH_THRESHOLD = 0.065;
@@ -1276,6 +1277,7 @@
                 now - pinchRect.lastPopTime > 220
               ) {
                 pinchRect.lastPopTime = now;
+                pinchRect.popFromPurple = insideNow;
                 pinchRect.thumbFlickState = null;
                 spawnPopEffect(ix, iy);
                 appendLog("Indice avvicinato e allontanato velocemente dal pollice: scoppietto!");
@@ -1397,8 +1399,12 @@
       const rh = pinchRect.h * canvasH;
       const radius = Math.min(16, rw * 0.12, rh * 0.12);
       const isPopRed =
+        pinchRect.popFromPurple &&
         pinchRect.lastPopTime > 0 &&
         performance.now() - pinchRect.lastPopTime <= POP_RECT_FLASH_MS;
+      if (pinchRect.lastPopTime > 0 && performance.now() - pinchRect.lastPopTime > POP_RECT_FLASH_MS) {
+        pinchRect.popFromPurple = false;
+      }
 
       targetCtx.save();
       targetCtx.beginPath();
