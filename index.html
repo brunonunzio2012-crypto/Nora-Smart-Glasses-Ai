@@ -558,6 +558,8 @@
     let activeStaticMode = null; // null | "image" | "demo"
     let lastStaticLandmarks = null;
     let lastDetailsRenderTime = 0;
+    let audioCtx = null;
+    const popEffects = [];
 
     // Gestore errori globale per registrare eventuali eccezioni non catturate nel log diagnostico
     window.addEventListener("error", (event) => {
@@ -1051,6 +1053,8 @@
       prevIndexY: null,
       prevIndexPos: null,
       prevHandAnchorPos: null,
+      indexFlickState: null,
+      lastPopTime: 0,
     };
 
     const PINCH_THRESHOLD = 0.065;
@@ -1058,6 +1062,111 @@
     const MAX_RECT_W = 0.85;
     const MIN_RECT_H = 0.09;
     const MAX_RECT_H = 0.80;
+
+    /**
+     * Riproduce un leggero suono sintetico di scoppietto tramite Web Audio API.
+     */
+    function playPopSound() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) {
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.045);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      } catch (_) {
+        // Ignora eventuali restrizioni audio del browser
+      }
+    }
+
+    /**
+     * Crea un mini effetto visivo di scoppietto con particelle e anello in espansione.
+     */
+    function spawnPopEffect(normX, normY) {
+      const now = performance.now();
+      const particles = [];
+      const count = 10;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+        const speed = 0.04 + Math.random() * 0.08;
+        particles.push({
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius: 2.2 + Math.random() * 2.2,
+          color: i % 2 === 0 ? "#c084fc" : "#38bdf8",
+        });
+      }
+
+      popEffects.push({
+        x: normX,
+        y: normY,
+        startTime: now,
+        duration: 280,
+        particles,
+      });
+      playPopSound();
+    }
+
+    /**
+     * Disegna e aggiorna gli effetti di scoppietto attivi sul canvas.
+     */
+    function drawPopEffects(targetCtx, canvasW, canvasH) {
+      if (!targetCtx || popEffects.length === 0) return;
+      const now = performance.now();
+
+      for (let i = popEffects.length - 1; i >= 0; i--) {
+        const fx = popEffects[i];
+        const elapsed = now - fx.startTime;
+        const progress = elapsed / fx.duration;
+        if (progress >= 1) {
+          popEffects.splice(i, 1);
+          continue;
+        }
+
+        const easeOut = 1 - Math.pow(1 - progress, 3);
+        const alpha = 1 - progress;
+        const cx = fx.x * canvasW;
+        const cy = fx.y * canvasH;
+
+        targetCtx.save();
+        // Anello di scoppietto
+        targetCtx.beginPath();
+        targetCtx.arc(cx, cy, 8 + easeOut * 28, 0, Math.PI * 2);
+        targetCtx.strokeStyle = `rgba(192, 132, 252, ${alpha * 0.85})`;
+        targetCtx.lineWidth = Math.max(1, 3 * (1 - progress));
+        targetCtx.stroke();
+
+        // Scintille/particelle radiali
+        for (const p of fx.particles) {
+          const px = cx + p.vx * canvasW * easeOut * 2.2;
+          const py = cy + p.vy * canvasH * easeOut * 2.2;
+          targetCtx.beginPath();
+          targetCtx.arc(px, py, p.radius * (1 - progress * 0.5), 0, Math.PI * 2);
+          targetCtx.fillStyle = p.color;
+          targetCtx.globalAlpha = Math.max(0, alpha);
+          targetCtx.fill();
+        }
+        targetCtx.restore();
+      }
+    }
 
     /**
      * Calcola un punto di riferimento stabile del corpo/palmo della mano (polso 0 + nocche 5, 9, 13, 17)
@@ -1077,7 +1186,8 @@
 
     /**
      * Rileva se la punta dell'indice (landmark 8) appartiene al rettangolo (viola)
-     * e aggiorna lo stato di hover isolando il movimento dell'indice rispetto alla mano.
+     * e scatena un effetto di scoppietto quando la mano resta ferma ma l'indice scende
+     * velocemente e torna alla posizione iniziale.
      */
     function updateIndexClickRectangle(landmarksList) {
       if (!landmarksList || landmarksList.length === 0) {
@@ -1086,9 +1196,11 @@
         pinchRect.prevIndexY = null;
         pinchRect.prevIndexPos = null;
         pinchRect.prevHandAnchorPos = null;
+        pinchRect.indexFlickState = null;
         return;
       }
 
+      const now = performance.now();
       let anyInside = false;
 
       for (let i = 0; i < landmarksList.length; i++) {
@@ -1111,6 +1223,52 @@
           if (!pinchRect.firstHoverCompleted) {
             pinchRect.firstHoverCompleted = true;
             appendLog("Punta dell'indice nel rettangolo: resta viola.");
+          }
+        }
+
+        if (anchor && pinchRect.prevHandAnchorPos && pinchRect.prevIndexPos) {
+          const handMoveDist = Math.hypot(
+            anchor.x - pinchRect.prevHandAnchorPos.x,
+            anchor.y - pinchRect.prevHandAnchorPos.y
+          );
+          const indexDeltaY = iy - pinchRect.prevIndexPos.y;
+          const indexDeltaX = ix - pinchRect.prevIndexPos.x;
+
+          // La mano rimane ferma (piccolo spostamento dell'ancora del palmo)
+          const handIsStill = handMoveDist < 0.018;
+
+          if (!handIsStill) {
+            pinchRect.indexFlickState = null;
+          } else if (!pinchRect.indexFlickState) {
+            // Inizio spostamento rapido verso il basso dell'indice (y cresce verso il basso)
+            if (indexDeltaY > 0.016 && Math.abs(indexDeltaX) < 0.035) {
+              pinchRect.indexFlickState = {
+                originX: pinchRect.prevIndexPos.x,
+                originY: pinchRect.prevIndexPos.y,
+                maxDropY: iy,
+                startTime: now,
+              };
+            }
+          } else {
+            const flick = pinchRect.indexFlickState;
+            // Scade se il gesto impiega troppo tempo
+            if (now - flick.startTime > 450) {
+              pinchRect.indexFlickState = null;
+            } else {
+              if (iy > flick.maxDropY) {
+                flick.maxDropY = iy;
+              }
+              const dropAmount = flick.maxDropY - flick.originY;
+              const returnedDist = Math.hypot(ix - flick.originX, iy - flick.originY);
+
+              // L'indice è sceso velocemente e ora è tornato vicino alla posizione iniziale
+              if (dropAmount >= 0.025 && returnedDist <= 0.016 && now - pinchRect.lastPopTime > 220) {
+                pinchRect.lastPopTime = now;
+                pinchRect.indexFlickState = null;
+                spawnPopEffect(ix, iy);
+                appendLog("Scatto rapido dell'indice verso il basso e ritorno: scoppietto!");
+              }
+            }
           }
         }
 
@@ -1278,6 +1436,7 @@
       const handsLandmarks = result?.landmarks ?? [];
       updatePinchRectangle(handsLandmarks);
       drawPinchRectangle(ctx, canvasW, canvasH);
+      drawPopEffects(ctx, canvasW, canvasH);
 
       if (handsLandmarks.length === 0) return;
 
@@ -1726,7 +1885,7 @@
     }
 
     /**
-     * Alterna tra profilo Qualità (HD) e profilo 60 FPS (leggero).
+     * Alterna tra profilo Qualità (HD) e profilo 60 FPS (risoluzione leggera + compositing ridotto).
      */
     function togglePerfProfile() {
       perfProfile = perfProfile === "quality" ? "turbo60" : "quality";
@@ -1804,6 +1963,13 @@
       );
       appendLog("Sagoma demo visualizzata sul canvas.");
     }
+
+    // Avanza l'animazione dello scoppietto anche quando la sorgente è statica (es. sagoma demo o foto)
+    setInterval(() => {
+      if (!isRunning && popEffects.length > 0 && lastStaticLandmarks) {
+        drawHandLandmarks({ landmarks: lastStaticLandmarks });
+      }
+    }, 24);
 
     // Collega eventi controlli UI
     els.startBtn?.addEventListener("click", startCamera);
