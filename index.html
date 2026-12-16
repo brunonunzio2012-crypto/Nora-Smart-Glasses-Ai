@@ -252,13 +252,13 @@
               </label>
 
               <button id="demo-hand-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-sky-950/70 hover:bg-sky-900/70 text-sky-200 border border-sky-500/40 font-medium text-xs sm:text-sm transition cursor-pointer">
-            <span>Sagoma demo</span>
-          </button>
+                <span>Sagoma demo</span>
+              </button>
 
-          <button id="keyboard-toggle-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-violet-950/75 hover:bg-violet-900/75 text-violet-200 border border-violet-500/40 font-medium text-xs sm:text-sm transition cursor-pointer" title="Mostra o nascondi la tastiera interattiva sul canvas">
-            <span id="keyboard-toggle-label">Tastiera: ON</span>
-          </button>
-        </div>
+              <button id="keyboard-toggle-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-violet-950/75 hover:bg-violet-900/75 text-violet-200 border border-violet-500/40 font-medium text-xs sm:text-sm transition cursor-pointer" title="Mostra o nascondi la tastiera interattiva sul canvas">
+                <span id="keyboard-toggle-label">Tastiera: ON</span>
+              </button>
+            </div>
 
             <div class="text-xs text-slate-400 flex items-center gap-3 font-mono">
               <span class="inline-flex items-center gap-1.5">
@@ -394,7 +394,7 @@
             <p class="text-[11px] text-slate-400">
               Contorno esterno <code class="text-slate-300">#0b1d51</code> e riempimento interno uniforme <code class="text-sky-300">rgba(56, 189, 248, 0.35)</code>.
             </p>
-          <!-- Selettore Stile di Disegno (spostato nella barra del viewport) -->
+          </div>
         </section>
 
         <!-- Pannello Diagnostica & Telemetria -->
@@ -565,7 +565,6 @@
     let lastStaticLandmarks = null;
     let lastDetailsRenderTime = 0;
 
-    // Stato tastiera virtuale interattiva sul canvas (azionabile con indice 8 o click/tap)
     // Stato tastiera virtuale interattiva sul canvas (esattamente 29 rettangoli/tasti)
     const virtualKeyboard = {
       enabled: true,
@@ -682,7 +681,7 @@
         const isPinchActive =
           thumb && Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y) <= PINCH_THRESHOLD * 1.15;
 
-        const px = (isMirrored ? 1 - indexTip.x : indexTip.x) * canvasW;
+        const px = indexTip.x * canvasW;
         const py = indexTip.y * canvasH;
 
         const hit = virtualKeyboard.keyHitboxes.find(
@@ -1402,10 +1401,9 @@
 
         const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
         if (dist <= PINCH_THRESHOLD * 1.45) {
-          const px = (thumb.x + indexTip.x) * 0.5;
           activePinches.push({
             handIndex: i,
-            px: isMirrored ? 1 - px : px,
+            px: (thumb.x + indexTip.x) * 0.5,
             py: (thumb.y + indexTip.y) * 0.5,
             dist,
           });
@@ -1450,10 +1448,7 @@
             const px = (thumb.x + indexTip.x) * 0.5;
             const py = (thumb.y + indexTip.y) * 0.5;
 
-            pinchRect.x = Math.max(
-              0.02,
-              Math.min(0.98 - pinchRect.w, (isMirrored ? 1 - px : px) - pinchRect.w * 0.5)
-            );
+            pinchRect.x = Math.max(0.02, Math.min(0.98 - pinchRect.w, px - pinchRect.w * 0.5));
             pinchRect.y = Math.max(0.02, Math.min(0.98 - pinchRect.h, py - pinchRect.h * 0.5));
             return;
           }
@@ -1560,28 +1555,24 @@
       const activePinchCenters = [];
 
       for (const landmarks of handsLandmarks) {
-        const displayLandmarks = isMirrored
-          ? landmarks.map((point) => ({ ...point, x: 1 - point.x }))
-          : landmarks;
-
         if (drawStyle === "silhouette" || drawStyle === "hybrid") {
-          drawUnifiedHandSilhouette(ctx, displayLandmarks, canvasW, canvasH);
+          drawUnifiedHandSilhouette(ctx, landmarks, canvasW, canvasH);
         }
 
         if (drawStyle === "hybrid" || drawStyle === "skeleton") {
-          drawingUtils.drawConnectors(displayLandmarks, HandLandmarker.HAND_CONNECTIONS, {
+          drawingUtils.drawConnectors(landmarks, HandLandmarker.HAND_CONNECTIONS, {
             color: "#38bdf8",
             lineWidth: perfProfile === "turbo60" ? 2.5 : 3.5,
           });
-          drawingUtils.drawLandmarks(displayLandmarks, {
+          drawingUtils.drawLandmarks(landmarks, {
             color: "#f8fafc",
             lineWidth: perfProfile === "turbo60" ? 1.5 : 2,
           });
         }
 
         // Evidenzia il pinch (pollice 4 + indice 8) di ciascuna mano
-        const thumb = displayLandmarks[4];
-        const indexTip = displayLandmarks[8];
+        const thumb = landmarks[4];
+        const indexTip = landmarks[8];
         if (thumb && indexTip) {
           const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
           const isPinching = dist <= PINCH_THRESHOLD * 1.45;
@@ -1858,15 +1849,32 @@
 
       const reader = new FileReader();
       reader.onload = () => {
-        activeStaticMode = "image";
-        els.video.classList.add("hidden");
-        els.stagePlaceholder.classList.add("hidden");
-        els.staticImage.classList.remove("hidden");
-        els.snapBtn.disabled = false;
-        els.staticImage.onload = () => {
-          runStaticImageDetection();
+        const tempImg = new Image();
+        tempImg.onload = () => {
+          const w = tempImg.naturalWidth || 800;
+          const h = tempImg.naturalHeight || 600;
+          const mirrorCanvas = document.createElement("canvas");
+          mirrorCanvas.width = w;
+          mirrorCanvas.height = h;
+          const mctx = mirrorCanvas.getContext("2d");
+          if (mctx) {
+            mctx.translate(w, 0);
+            mctx.scale(-1, 1);
+            mctx.drawImage(tempImg, 0, 0, w, h);
+          }
+
+          activeStaticMode = "image";
+          els.video.classList.add("hidden");
+          els.stagePlaceholder.classList.add("hidden");
+          els.staticImage.classList.remove("hidden");
+          els.snapBtn.disabled = false;
+          els.staticImage.onload = () => {
+            runStaticImageDetection();
+          };
+          els.staticImage.src = mirrorCanvas.toDataURL("image/png");
+          appendLog("Immagine caricata e specchiata automaticamente.");
         };
-        els.staticImage.src = String(reader.result || "");
+        tempImg.src = String(reader.result || "");
       };
       reader.readAsDataURL(file);
     }
@@ -1882,131 +1890,17 @@
     }
 
     /**
-     * Mostra una sagoma demo di mano per testare subito la silhouette blu senza webcam.
-     */
-    function showDemoHand() {
-      if (isRunning) {
-        stopCamera();
-      }
-
-      activeStaticMode = "demo";
-      els.video.classList.add("hidden");
-      els.staticImage.classList.add("hidden");
-      els.stagePlaceholder.classList.add("hidden");
-      els.snapBtn.disabled = false;
-
-      const w = 960;
-      const h = 540;
-      els.canvas.width = w;
-      els.canvas.height = h;
-      updateResolutionReadout(w, h);
-
-      // 21 landmark normalizzati [0..1] di una mano aperta ben visibile
-      const demoHand = [
-        { x: 0.52, y: 0.80 }, // 0: polso
-        { x: 0.44, y: 0.72 }, // 1: pollice CMC
-        { x: 0.38, y: 0.62 }, // 2: pollice MCP
-        { x: 0.34, y: 0.53 }, // 3: pollice IP
-        { x: 0.31, y: 0.45 }, // 4: pollice TIP
-        { x: 0.46, y: 0.54 }, // 5: indice MCP
-        { x: 0.44, y: 0.41 }, // 6: indice PIP
-        { x: 0.43, y: 0.31 }, // 7: indice DIP
-        { x: 0.42, y: 0.22 }, // 8: indice TIP
-        { x: 0.51, y: 0.53 }, // 9: medio MCP
-        { x: 0.51, y: 0.38 }, // 10: medio PIP
-        { x: 0.51, y: 0.27 }, // 11: medio DIP
-        { x: 0.51, y: 0.18 }, // 12: medio TIP
-        { x: 0.56, y: 0.55 }, // 13: anulare MCP
-        { x: 0.57, y: 0.41 }, // 14: anulare PIP
-        { x: 0.58, y: 0.31 }, // 15: anulare DIP
-        { x: 0.59, y: 0.22 }, // 16: anulare TIP
-        { x: 0.61, y: 0.59 }, // 17: mignolo MCP
-        { x: 0.64, y: 0.48 }, // 18: mignolo PIP
-        { x: 0.66, y: 0.39 }, // 19: mignolo DIP
-        { x: 0.68, y: 0.31 }, // 20: mignolo TIP
-      ];
-
-      lastStaticLandmarks = [demoHand];
-      const mockResult = {
-        landmarks: [demoHand],
-        handedness: [[{ categoryName: "Right", score: 0.98 }]],
-      };
-
-      drawHandLandmarks(mockResult);
-      renderHandsDetails(mockResult, true);
-      els.diagFrameStatus.textContent = "Sagoma demo attiva";
-      setStatus(
-        "Sagoma demo attiva",
-        "Visualizzazione di esempio della silhouette blu e del rettangolo trascinabile con pinch.",
-        "info"
-      );
-      appendLog("Sagoma demo attivata.");
-    }
-
-    /**
-     * Imposta lo stile di disegno ("silhouette" | "hybrid" | "skeleton").
-     */
-    function setDrawStyle(nextStyle) {
-      drawStyle = nextStyle;
-
-      const badgeLabels = {
-        silhouette: "Silhouette Blu",
-        hybrid: "Silhouette + Punti",
-        skeleton: "Solo Scheletro",
-      };
-      if (els.drawStyleBadge) {
-        els.drawStyleBadge.textContent = badgeLabels[nextStyle] || "Silhouette Blu";
-      }
-
-      els.styleToggleBtns?.forEach((btn) => {
-        const active = btn.dataset.style === nextStyle;
-        btn.className = active
-          ? "style-toggle-btn px-3 py-1.5 rounded-xl border border-sky-500/50 bg-sky-500/20 text-sky-200 font-semibold transition cursor-pointer"
-          : "style-toggle-btn px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 font-medium transition cursor-pointer";
-      });
-
-      if (activeStaticMode === "image" && els.staticImage.src) {
-        runStaticImageDetection();
-      } else if (activeStaticMode === "demo" && lastStaticLandmarks) {
-        drawHandLandmarks({ landmarks: lastStaticLandmarks });
-      }
-    }
-
-    /**
-     * Alterna tra profilo Qualità e profilo 60 FPS Turbo.
-     */
-    function togglePerfProfile() {
-      perfProfile = perfProfile === "quality" ? "turbo60" : "quality";
-      if (els.perfProfileLabel) {
-        els.perfProfileLabel.textContent =
-          perfProfile === "turbo60" ? "Profilo: 60 FPS Turbo" : "Profilo: Qualità";
-      }
-      appendLog(`Profilo prestazioni impostato su: ${perfProfile}.`);
-
-      if (isRunning) {
-        stopCamera();
-        startCamera();
-      }
-    }
-
-    /**
-     * Alterna il mirroring dell'immagine sorgente; il canvas resta fisso.
+     * Alterna il mirroring orizzontale sulla sorgente visiva lasciando fisso il canvas.
      */
     function toggleMirror() {
       isMirrored = !isMirrored;
       const transformVal = isMirrored ? "scaleX(-1)" : "scaleX(1)";
       els.video.style.transform = transformVal;
       els.staticImage.style.transform = transformVal;
-      els.canvas.style.transform = "none";
-      if (activeStaticMode === "image" && els.staticImage.src) {
-        runStaticImageDetection();
-      } else if (activeStaticMode === "demo" && lastStaticLandmarks) {
-        drawHandLandmarks({ landmarks: lastStaticLandmarks });
-      }
       if (els.mirrorBtn) {
         els.mirrorBtn.textContent = `Specchia: ${isMirrored ? "ON" : "OFF"}`;
       }
-      appendLog(`Mirroring orizzontale: ${isMirrored ? "ON" : "OFF"}.`);
+      appendLog(`Mirroring sorgente: ${isMirrored ? "ON" : "OFF"} (canvas fisso).`);
     }
 
     /**
@@ -2085,6 +1979,112 @@
       link.href = snapCanvas.toDataURL("image/png");
       link.click();
       appendLog("Snapshot PNG salvato.");
+    }
+
+    /**
+     * Imposta lo stile di disegno sul canvas ("silhouette" | "hybrid" | "skeleton").
+     */
+    function setDrawStyle(nextStyle) {
+      drawStyle = nextStyle;
+      const badgeLabels = {
+        silhouette: "Silhouette Blu",
+        hybrid: "Silhouette + Punti",
+        skeleton: "Solo Scheletro",
+      };
+      if (els.drawStyleBadge) {
+        els.drawStyleBadge.textContent = badgeLabels[nextStyle] || "Silhouette Blu";
+      }
+      els.styleToggleBtns?.forEach((btn) => {
+        const isActive = btn.dataset.style === nextStyle;
+        btn.className = isActive
+          ? "style-toggle-btn px-3 py-1.5 rounded-xl border border-sky-500/50 bg-sky-500/20 text-sky-200 font-semibold transition cursor-pointer"
+          : "style-toggle-btn px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 font-medium transition cursor-pointer";
+      });
+      appendLog(`Stile di disegno impostato su: ${nextStyle}.`);
+
+      if (activeStaticMode && lastStaticLandmarks) {
+        drawHandLandmarks({ landmarks: lastStaticLandmarks });
+      }
+    }
+
+    /**
+     * Alterna tra profilo Qualità (HD) e profilo 60 FPS (leggero).
+     */
+    function togglePerfProfile() {
+      perfProfile = perfProfile === "quality" ? "turbo60" : "quality";
+      if (els.perfProfileLabel) {
+        els.perfProfileLabel.textContent =
+          perfProfile === "turbo60" ? "Profilo: 60 FPS" : "Profilo: Qualità";
+      }
+      appendLog(`Profilo prestazioni impostato su: ${perfProfile}.`);
+
+      if (isRunning) {
+        stopCamera();
+        startCamera();
+      } else if (activeStaticMode && lastStaticLandmarks) {
+        drawHandLandmarks({ landmarks: lastStaticLandmarks });
+      }
+    }
+
+    /**
+     * Mostra una mano dimostrativa con 21 landmark normalizzati sul canvas.
+     */
+    function showDemoHand() {
+      if (isRunning) {
+        stopCamera();
+      }
+
+      activeStaticMode = "demo";
+      els.video.classList.add("hidden");
+      els.staticImage.classList.add("hidden");
+      els.stagePlaceholder.classList.add("hidden");
+      els.snapBtn.disabled = false;
+
+      const w = 960;
+      const h = 540;
+      els.canvas.width = w;
+      els.canvas.height = h;
+      updateResolutionReadout(w, h);
+
+      const demoLandmarks = [
+        { x: 0.50, y: 0.78, z: 0 }, // 0 Polso
+        { x: 0.43, y: 0.70, z: 0 }, // 1 Pollice CMC
+        { x: 0.37, y: 0.61, z: 0 }, // 2 Pollice MCP
+        { x: 0.32, y: 0.53, z: 0 }, // 3 Pollice IP
+        { x: 0.28, y: 0.46, z: 0 }, // 4 Pollice TIP
+        { x: 0.45, y: 0.55, z: 0 }, // 5 Indice MCP
+        { x: 0.43, y: 0.43, z: 0 }, // 6 Indice PIP
+        { x: 0.42, y: 0.34, z: 0 }, // 7 Indice DIP
+        { x: 0.41, y: 0.26, z: 0 }, // 8 Indice TIP
+        { x: 0.50, y: 0.54, z: 0 }, // 9 Medio MCP
+        { x: 0.50, y: 0.41, z: 0 }, // 10 Medio PIP
+        { x: 0.50, y: 0.31, z: 0 }, // 11 Medio DIP
+        { x: 0.50, y: 0.22, z: 0 }, // 12 Medio TIP
+        { x: 0.55, y: 0.56, z: 0 }, // 13 Anulare MCP
+        { x: 0.56, y: 0.44, z: 0 }, // 14 Anulare PIP
+        { x: 0.57, y: 0.35, z: 0 }, // 15 Anulare DIP
+        { x: 0.57, y: 0.27, z: 0 }, // 16 Anulare TIP
+        { x: 0.60, y: 0.59, z: 0 }, // 17 Mignolo MCP
+        { x: 0.62, y: 0.49, z: 0 }, // 18 Mignolo PIP
+        { x: 0.64, y: 0.41, z: 0 }, // 19 Mignolo DIP
+        { x: 0.65, y: 0.34, z: 0 }, // 20 Mignolo TIP
+      ];
+
+      const demoResult = {
+        landmarks: [demoLandmarks],
+        handedness: [[{ categoryName: "Right", score: 0.99 }]],
+      };
+
+      lastStaticLandmarks = demoResult.landmarks;
+      drawHandLandmarks(demoResult);
+      renderHandsDetails(demoResult, true);
+      els.diagFrameStatus.textContent = "Demo attiva (1 mano)";
+      setStatus(
+        "Sagoma demo attiva",
+        "Visualizzazione dimostrativa con silhouette blu, rettangolo interattivo e tastiera virtuale.",
+        "info"
+      );
+      appendLog("Sagoma demo visualizzata sul canvas.");
     }
 
     // Collega eventi controlli UI
