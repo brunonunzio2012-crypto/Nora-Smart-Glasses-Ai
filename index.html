@@ -1059,6 +1059,7 @@
     };
 
     const PINCH_THRESHOLD = 0.065;
+    const TOUCH_PINCH_THRESHOLD = 0.032;
     const MIN_RECT_W = 0.10;
     const MAX_RECT_W = 0.85;
     const MIN_RECT_H = 0.09;
@@ -1314,7 +1315,7 @@
         if (!thumb || !indexTip) continue;
 
         const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
-        if (dist <= PINCH_THRESHOLD * 1.45) {
+        if (dist <= TOUCH_PINCH_THRESHOLD) {
           activePinches.push({
             handIndex: i,
             px: (thumb.x + indexTip.x) * 0.5,
@@ -1495,7 +1496,7 @@
         const indexTip = landmarks[8];
         if (thumb && indexTip) {
           const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
-          const isPinching = dist <= PINCH_THRESHOLD * 1.45;
+          const isPinching = dist <= TOUCH_PINCH_THRESHOLD;
           if (isPinching) {
             activePinchCenters.push({
               x: ((thumb.x + indexTip.x) * 0.5) * canvasW,
