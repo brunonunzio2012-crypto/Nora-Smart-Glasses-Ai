@@ -1047,7 +1047,7 @@
       lastTwoHandPinchDist: null,
       isHoveredByIndex: false,
       isRedClicked: false,
-      ignoredFirstRed: false,
+      firstHoverCompleted: false,
       prevIndexInside: false,
       prevIndexY: null,
       lastClickToggleAt: 0,
@@ -1061,7 +1061,8 @@
 
     /**
      * Rileva il passaggio dell'indice (landmark 8) sopra il rettangolo (hover viola)
-     * e un eventuale "click" con l'indice sul rettangolo per alternare lo stato rosso.
+     * e un eventuale "click" con l'indice sul rettangolo per alternare lo stato rosso
+     * solo dopo il primo passaggio sopra il rettangolo.
      */
     function updateIndexClickRectangle(landmarksList) {
       if (!landmarksList || landmarksList.length === 0) {
@@ -1094,12 +1095,21 @@
 
         if (insideNow) {
           anyInside = true;
+          if (!pinchRect.firstHoverCompleted) {
+            pinchRect.firstHoverCompleted = true;
+            pinchRect.prevIndexInside = true;
+            pinchRect.prevIndexY = iy;
+            pinchRect.isHoveredByIndex = true;
+            appendLog("Primo passaggio dell'indice sul rettangolo: resta viola.");
+            return;
+          }
         }
 
         const downwardTap =
           pinchRect.prevIndexY !== null && iy - pinchRect.prevIndexY > 0.022;
 
         if (
+          pinchRect.firstHoverCompleted &&
           !isPinchActive &&
           !pinchRect.isGrabbed &&
           insideNow &&
@@ -1107,11 +1117,6 @@
           now - pinchRect.lastClickToggleAt > 350
         ) {
           pinchRect.lastClickToggleAt = now;
-          if (!pinchRect.ignoredFirstRed) {
-            pinchRect.ignoredFirstRed = true;
-            appendLog("Primo click rosso sul rettangolo ignorato.");
-            break;
-          }
           pinchRect.isRedClicked = !pinchRect.isRedClicked;
           appendLog(
             `Click con l'indice sul rettangolo: stato rosso ${pinchRect.isRedClicked ? "ATTIVO" : "DISATTIVATO"}.`
