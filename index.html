@@ -1051,9 +1051,9 @@
       firstHoverCompleted: false,
       prevIndexInside: false,
       prevIndexY: null,
-      prevIndexPos: null,
+      prevThumbIndexDist: null,
       prevHandAnchorPos: null,
-      indexFlickState: null,
+      thumbFlickState: null,
       lastPopTime: 0,
     };
 
@@ -1186,17 +1186,17 @@
 
     /**
      * Rileva se la punta dell'indice (landmark 8) appartiene al rettangolo (viola)
-     * e scatena un effetto di scoppietto quando la mano resta ferma ma l'indice scende
-     * velocemente e torna alla posizione iniziale.
+     * e scatena un effetto di scoppietto quando la mano resta ferma ma l'indice si avvicina
+     * e si allontana velocemente dal pollice (landmark 4).
      */
     function updateIndexClickRectangle(landmarksList) {
       if (!landmarksList || landmarksList.length === 0) {
         pinchRect.isHoveredByIndex = false;
         pinchRect.prevIndexInside = false;
         pinchRect.prevIndexY = null;
-        pinchRect.prevIndexPos = null;
+        pinchRect.prevThumbIndexDist = null;
         pinchRect.prevHandAnchorPos = null;
-        pinchRect.indexFlickState = null;
+        pinchRect.thumbFlickState = null;
         return;
       }
 
@@ -1205,12 +1205,16 @@
 
       for (let i = 0; i < landmarksList.length; i++) {
         const hand = landmarksList[i];
+        const thumbTip = hand?.[4];
         const indexTip = hand?.[8];
         if (!indexTip) continue;
 
         const ix = indexTip.x;
         const iy = indexTip.y;
         const anchor = getHandAnchorPoint(hand);
+        const thumbIndexDist = thumbTip
+          ? Math.hypot(indexTip.x - thumbTip.x, indexTip.y - thumbTip.y)
+          : null;
 
         const insideNow =
           ix >= pinchRect.x &&
@@ -1226,54 +1230,61 @@
           }
         }
 
-        if (anchor && pinchRect.prevHandAnchorPos && pinchRect.prevIndexPos) {
+        if (
+          anchor &&
+          thumbIndexDist !== null &&
+          pinchRect.prevHandAnchorPos &&
+          pinchRect.prevThumbIndexDist !== null
+        ) {
           const handMoveDist = Math.hypot(
             anchor.x - pinchRect.prevHandAnchorPos.x,
             anchor.y - pinchRect.prevHandAnchorPos.y
           );
-          const indexDeltaY = iy - pinchRect.prevIndexPos.y;
-          const indexDeltaX = ix - pinchRect.prevIndexPos.x;
+          const distDelta = thumbIndexDist - pinchRect.prevThumbIndexDist;
 
           // La mano rimane ferma (piccolo spostamento dell'ancora del palmo)
           const handIsStill = handMoveDist < 0.018;
 
           if (!handIsStill) {
-            pinchRect.indexFlickState = null;
-          } else if (!pinchRect.indexFlickState) {
-            // Inizio spostamento rapido verso il basso dell'indice (y cresce verso il basso)
-            if (indexDeltaY > 0.016 && Math.abs(indexDeltaX) < 0.035) {
-              pinchRect.indexFlickState = {
-                originX: pinchRect.prevIndexPos.x,
-                originY: pinchRect.prevIndexPos.y,
-                maxDropY: iy,
+            pinchRect.thumbFlickState = null;
+          } else if (!pinchRect.thumbFlickState) {
+            // Inizio avvicinamento rapido dell'indice al pollice (distanza in rapida diminuzione)
+            if (distDelta < -0.014) {
+              pinchRect.thumbFlickState = {
+                initialDist: pinchRect.prevThumbIndexDist,
+                minDist: thumbIndexDist,
                 startTime: now,
               };
             }
           } else {
-            const flick = pinchRect.indexFlickState;
+            const flick = pinchRect.thumbFlickState;
             // Scade se il gesto impiega troppo tempo
             if (now - flick.startTime > 450) {
-              pinchRect.indexFlickState = null;
+              pinchRect.thumbFlickState = null;
             } else {
-              if (iy > flick.maxDropY) {
-                flick.maxDropY = iy;
+              if (thumbIndexDist < flick.minDist) {
+                flick.minDist = thumbIndexDist;
               }
-              const dropAmount = flick.maxDropY - flick.originY;
-              const returnedDist = Math.hypot(ix - flick.originX, iy - flick.originY);
+              const approachAmount = flick.initialDist - flick.minDist;
+              const reboundAmount = thumbIndexDist - flick.minDist;
 
-              // L'indice è sceso velocemente e ora è tornato vicino alla posizione iniziale
-              if (dropAmount >= 0.025 && returnedDist <= 0.016 && now - pinchRect.lastPopTime > 220) {
+              // L'indice si è avvicinato velocemente al pollice e ora si è riallontanato velocemente
+              if (
+                approachAmount >= 0.022 &&
+                reboundAmount >= 0.022 &&
+                now - pinchRect.lastPopTime > 220
+              ) {
                 pinchRect.lastPopTime = now;
-                pinchRect.indexFlickState = null;
+                pinchRect.thumbFlickState = null;
                 spawnPopEffect(ix, iy);
-                appendLog("Scatto rapido dell'indice verso il basso e ritorno: scoppietto!");
+                appendLog("Indice avvicinato e allontanato velocemente dal pollice: scoppietto!");
               }
             }
           }
         }
 
         pinchRect.prevIndexY = iy;
-        pinchRect.prevIndexPos = { x: ix, y: iy };
+        pinchRect.prevThumbIndexDist = thumbIndexDist;
         pinchRect.prevHandAnchorPos = anchor ? { x: anchor.x, y: anchor.y } : null;
       }
 
