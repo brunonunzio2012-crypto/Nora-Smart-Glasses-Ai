@@ -185,7 +185,7 @@
               <button id="switch-camera-btn" type="button" class="px-2.5 py-1 rounded-lg bg-blue-950/80 hover:bg-blue-900/80 text-blue-200 border border-blue-500/40 transition cursor-pointer" title="Passa tra fotocamera posteriore (telefono) e anteriore (selfie)">
                 Cambia cam
               </button>
-              <button id="mirror-btn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer" title="Specchia orizzontalmente video e canvas">
+              <button id="mirror-btn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer" title="Specchia l'immagine sorgente lasciando fisso il canvas">
                 Specchia: OFF
               </button>
             </div>
@@ -195,7 +195,7 @@
           <div id="stage-frame" class="relative w-full aspect-video max-h-[75vh] bg-slate-950 checkerboard-bg flex items-center justify-center overflow-hidden">
             <video id="video" autoplay playsinline muted class="w-full h-full object-contain transition-transform duration-200"></video>
             <img id="static-image" alt="Anteprima immagine mano" class="hidden w-full h-full object-contain" />
-            <canvas id="canvas" class="absolute inset-0 w-full h-full object-contain pointer-events-none transition-transform duration-200"></canvas>
+            <canvas id="canvas" class="absolute inset-0 w-full h-full object-contain pointer-events-none"></canvas>
 
             <!-- Overlay placeholder quando la fotocamera è spenta o in errore -->
             <div id="stage-placeholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950/85 backdrop-blur-xs">
@@ -682,7 +682,7 @@
         const isPinchActive =
           thumb && Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y) <= PINCH_THRESHOLD * 1.15;
 
-        const px = indexTip.x * canvasW;
+        const px = (isMirrored ? 1 - indexTip.x : indexTip.x) * canvasW;
         const py = indexTip.y * canvasH;
 
         const hit = virtualKeyboard.keyHitboxes.find(
@@ -795,7 +795,7 @@
 
       const normX = (event.clientX - rect.left) / rect.width;
       const normY = (event.clientY - rect.top) / rect.height;
-      const cx = (isMirrored ? 1 - normX : normX) * els.canvas.width;
+      const cx = normX * els.canvas.width;
       const cy = normY * els.canvas.height;
 
       if (virtualKeyboard.keyHitboxes.length === 0) {
@@ -1402,9 +1402,10 @@
 
         const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
         if (dist <= PINCH_THRESHOLD * 1.45) {
+          const px = (thumb.x + indexTip.x) * 0.5;
           activePinches.push({
             handIndex: i,
-            px: (thumb.x + indexTip.x) * 0.5,
+            px: isMirrored ? 1 - px : px,
             py: (thumb.y + indexTip.y) * 0.5,
             dist,
           });
@@ -1449,7 +1450,10 @@
             const px = (thumb.x + indexTip.x) * 0.5;
             const py = (thumb.y + indexTip.y) * 0.5;
 
-            pinchRect.x = Math.max(0.02, Math.min(0.98 - pinchRect.w, px - pinchRect.w * 0.5));
+            pinchRect.x = Math.max(
+              0.02,
+              Math.min(0.98 - pinchRect.w, (isMirrored ? 1 - px : px) - pinchRect.w * 0.5)
+            );
             pinchRect.y = Math.max(0.02, Math.min(0.98 - pinchRect.h, py - pinchRect.h * 0.5));
             return;
           }
@@ -1556,24 +1560,28 @@
       const activePinchCenters = [];
 
       for (const landmarks of handsLandmarks) {
+        const displayLandmarks = isMirrored
+          ? landmarks.map((point) => ({ ...point, x: 1 - point.x }))
+          : landmarks;
+
         if (drawStyle === "silhouette" || drawStyle === "hybrid") {
-          drawUnifiedHandSilhouette(ctx, landmarks, canvasW, canvasH);
+          drawUnifiedHandSilhouette(ctx, displayLandmarks, canvasW, canvasH);
         }
 
         if (drawStyle === "hybrid" || drawStyle === "skeleton") {
-          drawingUtils.drawConnectors(landmarks, HandLandmarker.HAND_CONNECTIONS, {
+          drawingUtils.drawConnectors(displayLandmarks, HandLandmarker.HAND_CONNECTIONS, {
             color: "#38bdf8",
             lineWidth: perfProfile === "turbo60" ? 2.5 : 3.5,
           });
-          drawingUtils.drawLandmarks(landmarks, {
+          drawingUtils.drawLandmarks(displayLandmarks, {
             color: "#f8fafc",
             lineWidth: perfProfile === "turbo60" ? 1.5 : 2,
           });
         }
 
         // Evidenzia il pinch (pollice 4 + indice 8) di ciascuna mano
-        const thumb = landmarks[4];
-        const indexTip = landmarks[8];
+        const thumb = displayLandmarks[4];
+        const indexTip = displayLandmarks[8];
         if (thumb && indexTip) {
           const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
           const isPinching = dist <= PINCH_THRESHOLD * 1.45;
@@ -1982,13 +1990,19 @@
     }
 
     /**
-     * Alterna il mirroring orizzontale su video e canvas.
+     * Alterna il mirroring dell'immagine sorgente; il canvas resta fisso.
      */
     function toggleMirror() {
       isMirrored = !isMirrored;
       const transformVal = isMirrored ? "scaleX(-1)" : "scaleX(1)";
       els.video.style.transform = transformVal;
-      els.canvas.style.transform = transformVal;
+      els.staticImage.style.transform = transformVal;
+      els.canvas.style.transform = "none";
+      if (activeStaticMode === "image" && els.staticImage.src) {
+        runStaticImageDetection();
+      } else if (activeStaticMode === "demo" && lastStaticLandmarks) {
+        drawHandLandmarks({ landmarks: lastStaticLandmarks });
+      }
       if (els.mirrorBtn) {
         els.mirrorBtn.textContent = `Specchia: ${isMirrored ? "ON" : "OFF"}`;
       }
@@ -2053,18 +2067,18 @@
           sctx.drawImage(els.video, 0, 0, w, h);
         }
       } else if (activeStaticMode === "image" && els.staticImage.complete && els.staticImage.src) {
-        sctx.drawImage(els.staticImage, 0, 0, w, h);
+        if (isMirrored) {
+          sctx.save();
+          sctx.translate(w, 0);
+          sctx.scale(-1, 1);
+          sctx.drawImage(els.staticImage, 0, 0, w, h);
+          sctx.restore();
+        } else {
+          sctx.drawImage(els.staticImage, 0, 0, w, h);
+        }
       }
 
-      if (isMirrored) {
-        sctx.save();
-        sctx.translate(w, 0);
-        sctx.scale(-1, 1);
-        sctx.drawImage(els.canvas, 0, 0, w, h);
-        sctx.restore();
-      } else {
-        sctx.drawImage(els.canvas, 0, 0, w, h);
-      }
+      sctx.drawImage(els.canvas, 0, 0, w, h);
 
       const link = document.createElement("a");
       link.download = `hand-landmarker-${Date.now()}.png`;
