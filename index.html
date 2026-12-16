@@ -1062,6 +1062,7 @@
     const MAX_RECT_W = 0.85;
     const MIN_RECT_H = 0.09;
     const MAX_RECT_H = 0.80;
+    const POP_RECT_FLASH_MS = 280;
 
     /**
      * Riproduce un leggero suono sintetico di scoppietto tramite Web Audio API.
@@ -1395,12 +1396,19 @@
       const rw = pinchRect.w * canvasW;
       const rh = pinchRect.h * canvasH;
       const radius = Math.min(16, rw * 0.12, rh * 0.12);
+      const isPopRed =
+        pinchRect.lastPopTime > 0 &&
+        performance.now() - pinchRect.lastPopTime <= POP_RECT_FLASH_MS;
 
       targetCtx.save();
       targetCtx.beginPath();
       targetCtx.roundRect(rx, ry, rw, rh, radius);
 
-      if (pinchRect.isGrabbed) {
+      if (isPopRed) {
+        targetCtx.fillStyle = "rgba(239, 68, 68, 0.36)";
+        targetCtx.lineWidth = 4;
+        targetCtx.strokeStyle = "#f87171";
+      } else if (pinchRect.isGrabbed) {
         targetCtx.fillStyle = "rgba(250, 204, 21, 0.28)";
         targetCtx.lineWidth = 4;
         targetCtx.strokeStyle = "#facc15";
@@ -1416,14 +1424,17 @@
       targetCtx.fill();
       targetCtx.stroke();
 
-      targetCtx.fillStyle =
-        pinchRect.isHoveredByIndex && !pinchRect.isGrabbed
-          ? "#f3e8ff"
-          : "#f8fafc";
+      targetCtx.fillStyle = isPopRed
+        ? "#fecaca"
+        : pinchRect.isHoveredByIndex && !pinchRect.isGrabbed
+        ? "#f3e8ff"
+        : "#f8fafc";
       targetCtx.font = "600 13px Inter, system-ui, sans-serif";
       targetCtx.textAlign = "center";
       targetCtx.textBaseline = "middle";
-      const labelText = pinchRect.lastTwoHandPinchDist !== null
+      const labelText = isPopRed
+        ? "Scoppietto! (Rosso)"
+        : pinchRect.lastTwoHandPinchDist !== null
         ? "Zoom / Dezoom a 2 mani"
         : pinchRect.isGrabbed
         ? "Trascina con pinch"
