@@ -222,6 +222,13 @@
                 <span>Avvia fotocamera</span>
               </button>
 
+              <button id="stop-btn" type="button" disabled class="hidden inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-750 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 border border-slate-700 font-semibold text-sm transition cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <rect x="5" y="5" width="14" height="14" rx="2" />
+                </svg>
+                <span>Ferma</span>
+              </button>
+
               <button id="snap-btn" type="button" disabled class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/75 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-200 border border-emerald-500/40 font-medium text-xs sm:text-sm transition cursor-pointer" title="Scatta una foto con la silhouette disegnata">
                 <svg class="w-4 h-4 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
@@ -230,8 +237,26 @@
                 <span>Scatta</span>
               </button>
 
+              <button id="perf-profile-btn" type="button" class="hidden inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-indigo-950/70 hover:bg-indigo-900/70 text-indigo-200 border border-indigo-500/40 font-medium text-xs sm:text-sm transition cursor-pointer" title="Passa tra qualità HD (1280x720) e profilo 60 FPS (640x480 + canvas leggero)">
+                <span id="perf-profile-label">Profilo: Qualità</span>
+              </button>
+
               <button id="keyboard-toggle-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-purple-950/75 hover:bg-purple-900/75 text-purple-200 border border-purple-500/40 font-medium text-xs sm:text-sm transition cursor-pointer" title="Mostra o nascondi la tastiera virtuale controllata con lo scoppietto">
                 <span id="keyboard-toggle-label">Tastiera: ON</span>
+              </button>
+
+              <label for="image-upload" class="hidden inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium text-xs sm:text-sm transition cursor-pointer">
+                <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <polyline points="21 15 16 10 5 21" />
+                </svg>
+                <span>Carica immagine</span>
+                <input id="image-upload" type="file" accept="image/*" class="hidden" />
+              </label>
+
+              <button id="demo-hand-btn" type="button" class="hidden inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-sky-950/70 hover:bg-sky-900/70 text-sky-200 border border-sky-500/40 font-medium text-xs sm:text-sm transition cursor-pointer">
+                <span>Sagoma demo</span>
               </button>
             </div>
 
@@ -478,9 +503,14 @@
       placeholderDesc: document.getElementById("placeholder-desc"),
 
       startBtn: document.getElementById("start-btn"),
+      stopBtn: document.getElementById("stop-btn"),
       snapBtn: document.getElementById("snap-btn"),
+      imageUpload: document.getElementById("image-upload"),
+      demoHandBtn: document.getElementById("demo-hand-btn"),
       drawStyleBadge: document.getElementById("draw-style-badge"),
       styleToggleBtns: document.querySelectorAll(".style-toggle-btn"),
+      perfProfileBtn: document.getElementById("perf-profile-btn"),
+      perfProfileLabel: document.getElementById("perf-profile-label"),
       keyboardToggleBtn: document.getElementById("keyboard-toggle-btn"),
       keyboardToggleLabel: document.getElementById("keyboard-toggle-label"),
 
@@ -1041,6 +1071,92 @@
     const MAX_RECT_H = 0.80;
     const POP_RECT_FLASH_MS = 280;
 
+    // Due rettangoli interattivi sul canvas live: "Tastiera" e "Scatta"
+    const liveButtons = [
+      {
+        id: "tastiera",
+        label: "Tastiera",
+        x: 0.04,
+        y: 0.04,
+        w: 0.16,
+        h: 0.10,
+        isHovered: false,
+        lastPressTime: 0,
+      },
+      {
+        id: "scatta",
+        label: "Scatta",
+        x: 0.22,
+        y: 0.04,
+        w: 0.16,
+        h: 0.10,
+        isHovered: false,
+        lastPressTime: 0,
+      },
+    ];
+
+    function getLiveButtonAt(normX, normY) {
+      for (const btn of liveButtons) {
+        if (normX >= btn.x && normX <= btn.x + btn.w && normY >= btn.y && normY <= btn.y + btn.h) {
+          return btn;
+        }
+      }
+      return null;
+    }
+
+    function pressLiveButton(btn) {
+      if (!btn) return;
+      btn.lastPressTime = performance.now();
+      if (btn.id === "tastiera") {
+        toggleKeyboard();
+        appendLog("Rettangolo live 'Tastiera' cliccato con scoppietto.");
+      } else if (btn.id === "scatta") {
+        takeSnapshot();
+        appendLog("Rettangolo live 'Scatta' cliccato con scoppietto.");
+      }
+    }
+
+    function drawLiveButtons(targetCtx, canvasW, canvasH) {
+      if (!targetCtx) return;
+      const now = performance.now();
+
+      targetCtx.save();
+      for (const btn of liveButtons) {
+        const bx = btn.x * canvasW;
+        const by = btn.y * canvasH;
+        const bw = btn.w * canvasW;
+        const bh = btn.h * canvasH;
+        const radius = Math.min(14, bw * 0.14, bh * 0.25);
+        const isPressed = btn.lastPressTime > 0 && now - btn.lastPressTime <= POP_RECT_FLASH_MS;
+
+        targetCtx.beginPath();
+        targetCtx.roundRect(bx, by, bw, bh, radius);
+
+        if (isPressed) {
+          targetCtx.fillStyle = "rgba(239, 68, 68, 0.55)";
+          targetCtx.strokeStyle = "#f87171";
+          targetCtx.lineWidth = 3.5;
+        } else if (btn.isHovered) {
+          targetCtx.fillStyle = "rgba(168, 85, 247, 0.45)";
+          targetCtx.strokeStyle = "#c084fc";
+          targetCtx.lineWidth = 3;
+        } else {
+          targetCtx.fillStyle = "rgba(15, 23, 42, 0.75)";
+          targetCtx.strokeStyle = "#60a5fa";
+          targetCtx.lineWidth = 2.2;
+        }
+        targetCtx.fill();
+        targetCtx.stroke();
+
+        targetCtx.fillStyle = isPressed ? "#ffffff" : btn.isHovered ? "#faf5ff" : "#f8fafc";
+        targetCtx.font = `600 ${Math.max(12, Math.round(bh * 0.34))}px Inter, system-ui, sans-serif`;
+        targetCtx.textAlign = "center";
+        targetCtx.textBaseline = "middle";
+        targetCtx.fillText(btn.label, bx + bw * 0.5, by + bh * 0.5);
+      }
+      targetCtx.restore();
+    }
+
     // Stato e layout della tastiera virtuale attivata dallo scoppietto
     const virtualKeyboard = {
       enabled: true,
@@ -1286,6 +1402,10 @@
      * e fa variare lo scoppietto in base al movimento di pollice, indice e medio.
      */
     function updateIndexClickRectangle(landmarksList) {
+      for (const btn of liveButtons) {
+        btn.isHovered = false;
+      }
+
       if (!landmarksList || landmarksList.length === 0) {
         pinchRect.isHoveredByIndex = false;
         pinchRect.fingerTrackers = {};
@@ -1302,6 +1422,11 @@
         const hand = landmarksList[i];
         const indexTip = hand?.[8];
         if (indexTip) {
+          const hoveredBtn = getLiveButtonAt(indexTip.x, indexTip.y);
+          if (hoveredBtn) {
+            hoveredBtn.isHovered = true;
+          }
+
           const insideIndexNow =
             indexTip.x >= pinchRect.x &&
             indexTip.x <= pinchRect.x + pinchRect.w &&
@@ -1326,7 +1451,8 @@
 
           const fx = tip.x;
           const fy = tip.y;
-          const hoveredKey = getKeyboardKeyAt(fx, fy);
+          const hoveredBtn = getLiveButtonAt(fx, fy);
+          const hoveredKey = hoveredBtn ? null : getKeyboardKeyAt(fx, fy);
           if (hoveredKey) {
             virtualKeyboard.hoveredKeys.add(hoveredKey.label);
           }
@@ -1387,7 +1513,9 @@
                   tracker.moveState = null;
                   spawnPopEffect(fx, fy, intensity);
 
-                  if (hoveredKey) {
+                  if (hoveredBtn) {
+                    pressLiveButton(hoveredBtn);
+                  } else if (hoveredKey) {
                     pressVirtualKey(hoveredKey.label);
                   } else if (tipSpec.index === 8 && insideRectNow) {
                     pinchRect.lastPopTime = now;
@@ -1584,6 +1712,7 @@
       const handsLandmarks = result?.landmarks ?? [];
       updatePinchRectangle(handsLandmarks);
       drawPinchRectangle(ctx, canvasW, canvasH);
+      drawLiveButtons(ctx, canvasW, canvasH);
       drawVirtualKeyboard(ctx, canvasW, canvasH);
       drawPopEffects(ctx, canvasW, canvasH);
 
@@ -1814,6 +1943,7 @@
       }
 
       els.video.srcObject = null;
+      els.stopBtn.disabled = true;
       els.snapBtn.disabled = true;
       els.startBtn.disabled = false;
       els.liveIndicator.className = "w-2.5 h-2.5 rounded-full bg-slate-600";
@@ -2121,10 +2251,14 @@
 
     // Collega eventi controlli UI
     els.startBtn?.addEventListener("click", startCamera);
+    els.stopBtn?.addEventListener("click", stopCamera);
     els.snapBtn?.addEventListener("click", takeSnapshot);
+    els.perfProfileBtn?.addEventListener("click", togglePerfProfile);
     els.keyboardToggleBtn?.addEventListener("click", toggleKeyboard);
     els.mirrorBtn?.addEventListener("click", toggleMirror);
     els.switchCameraBtn?.addEventListener("click", switchCameraFacing);
+    els.imageUpload?.addEventListener("change", handleImageUpload);
+    els.demoHandBtn?.addEventListener("click", showDemoHand);
 
     els.styleToggleBtns?.forEach((btn) => {
       btn.addEventListener("click", () => {
