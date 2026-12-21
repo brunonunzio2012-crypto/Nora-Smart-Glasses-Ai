@@ -241,6 +241,10 @@
                 <span id="perf-profile-label">Profilo: Qualità</span>
               </button>
 
+              <button id="keyboard-toggle-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-purple-950/75 hover:bg-purple-900/75 text-purple-200 border border-purple-500/40 font-medium text-xs sm:text-sm transition cursor-pointer" title="Mostra o nascondi la tastiera virtuale controllata con lo scoppietto">
+                <span id="keyboard-toggle-label">Tastiera: ON</span>
+              </button>
+
               <label for="image-upload" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium text-xs sm:text-sm transition cursor-pointer">
                 <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
@@ -507,6 +511,8 @@
       styleToggleBtns: document.querySelectorAll(".style-toggle-btn"),
       perfProfileBtn: document.getElementById("perf-profile-btn"),
       perfProfileLabel: document.getElementById("perf-profile-label"),
+      keyboardToggleBtn: document.getElementById("keyboard-toggle-btn"),
+      keyboardToggleLabel: document.getElementById("keyboard-toggle-label"),
 
       numHandsInput: document.getElementById("num-hands"),
       detConfInput: document.getElementById("det-conf"),
@@ -1067,6 +1073,173 @@
     const MAX_RECT_H = 0.80;
     const POP_RECT_FLASH_MS = 280;
 
+    // Stato e layout della tastiera virtuale attivata dallo scoppietto
+    const virtualKeyboard = {
+      enabled: true,
+      typedText: "",
+      hoveredKeys: new Set(),
+      lastKeyPress: { key: "", time: 0 },
+      keys: [],
+    };
+
+    const KEYBOARD_ROWS = [
+      ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+      ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+      ["Z", "X", "C", "V", "B", "N", "M", "⌫"],
+      ["SPAZIO", "CANCELLA"],
+    ];
+
+    function buildVirtualKeyboardLayout() {
+      const keys = [];
+      const padX = 0.04;
+      const startY = 0.56;
+      const totalH = 0.39;
+      const gapX = 0.008;
+      const gapY = 0.012;
+      const rowH = (totalH - gapY * (KEYBOARD_ROWS.length - 1)) / KEYBOARD_ROWS.length;
+
+      for (let r = 0; r < KEYBOARD_ROWS.length; r++) {
+        const row = KEYBOARD_ROWS[r];
+        const y = startY + r * (rowH + gapY);
+
+        if (r === 3) {
+          const spaceW = 0.56;
+          const clearW = 0.24;
+          const totalRowW = spaceW + gapX + clearW;
+          const startX = (1 - totalRowW) * 0.5;
+          keys.push({ label: "SPAZIO", x: startX, y, w: spaceW, h: rowH });
+          keys.push({ label: "CANCELLA", x: startX + spaceW + gapX, y, w: clearW, h: rowH });
+          continue;
+        }
+
+        const availW = 1 - padX * 2 - gapX * (row.length - 1);
+        const keyW = availW / row.length;
+        const rowWidth = row.length * keyW + (row.length - 1) * gapX;
+        const startX = (1 - rowWidth) * 0.5;
+
+        for (let c = 0; c < row.length; c++) {
+          keys.push({
+            label: row[c],
+            x: startX + c * (keyW + gapX),
+            y,
+            w: keyW,
+            h: rowH,
+          });
+        }
+      }
+
+      virtualKeyboard.keys = keys;
+    }
+
+    function getKeyboardKeyAt(normX, normY) {
+      if (!virtualKeyboard.enabled) return null;
+      for (const k of virtualKeyboard.keys) {
+        if (normX >= k.x && normX <= k.x + k.w && normY >= k.y && normY <= k.y + k.h) {
+          return k;
+        }
+      }
+      return null;
+    }
+
+    function pressVirtualKey(label) {
+      const now = performance.now();
+      if (label === "SPAZIO") {
+        virtualKeyboard.typedText += " ";
+      } else if (label === "⌫") {
+        virtualKeyboard.typedText = virtualKeyboard.typedText.slice(0, -1);
+      } else if (label === "CANCELLA") {
+        virtualKeyboard.typedText = "";
+      } else {
+        virtualKeyboard.typedText += label;
+      }
+
+      if (virtualKeyboard.typedText.length > 48) {
+        virtualKeyboard.typedText = virtualKeyboard.typedText.slice(-48);
+      }
+
+      virtualKeyboard.lastKeyPress = { key: label, time: now };
+      appendLog(`Tasto premuto con scoppietto: "${label}"`);
+    }
+
+    function drawVirtualKeyboard(targetCtx, canvasW, canvasH) {
+      if (!targetCtx || !virtualKeyboard.enabled) return;
+      const now = performance.now();
+
+      // Barra superiore di output del testo digitato
+      const barX = 0.04 * canvasW;
+      const barY = 0.455 * canvasH;
+      const barW = 0.92 * canvasW;
+      const barH = 0.08 * canvasH;
+
+      targetCtx.save();
+      targetCtx.beginPath();
+      targetCtx.roundRect(barX, barY, barW, barH, Math.min(12, barH * 0.35));
+      targetCtx.fillStyle = "rgba(15, 23, 42, 0.86)";
+      targetCtx.fill();
+      targetCtx.lineWidth = 2;
+      targetCtx.strokeStyle = "rgba(168, 85, 247, 0.65)";
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = virtualKeyboard.typedText ? "#f8fafc" : "#94a3b8";
+      targetCtx.font = `600 ${Math.max(12, Math.round(barH * 0.44))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      targetCtx.textAlign = "left";
+      targetCtx.textBaseline = "middle";
+      const displayText = virtualKeyboard.typedText || "Fai scoppietto su un tasto per scrivere...";
+      targetCtx.fillText(displayText, barX + 14, barY + barH * 0.5);
+
+      // Disegno dei tasti
+      for (const k of virtualKeyboard.keys) {
+        const kx = k.x * canvasW;
+        const ky = k.y * canvasH;
+        const kw = k.w * canvasW;
+        const kh = k.h * canvasH;
+        const isHovered = virtualKeyboard.hoveredKeys.has(k.label);
+        const isPressed =
+          virtualKeyboard.lastKeyPress.key === k.label &&
+          now - virtualKeyboard.lastKeyPress.time <= 220;
+
+        targetCtx.beginPath();
+        targetCtx.roundRect(kx, ky, kw, kh, Math.min(10, kh * 0.22));
+        if (isPressed) {
+          targetCtx.fillStyle = "rgba(239, 68, 68, 0.82)";
+          targetCtx.strokeStyle = "#fca5a5";
+          targetCtx.lineWidth = 2.5;
+        } else if (isHovered) {
+          targetCtx.fillStyle = "rgba(168, 85, 247, 0.58)";
+          targetCtx.strokeStyle = "#e9d5ff";
+          targetCtx.lineWidth = 2.2;
+        } else {
+          targetCtx.fillStyle = "rgba(15, 23, 42, 0.72)";
+          targetCtx.strokeStyle = "rgba(148, 163, 184, 0.42)";
+          targetCtx.lineWidth = 1.4;
+        }
+        targetCtx.fill();
+        targetCtx.stroke();
+
+        targetCtx.fillStyle = isPressed ? "#ffffff" : isHovered ? "#faf5ff" : "#e2e8f0";
+        targetCtx.font = `600 ${Math.max(11, Math.round(kh * 0.34))}px Inter, system-ui, sans-serif`;
+        targetCtx.textAlign = "center";
+        targetCtx.textBaseline = "middle";
+        targetCtx.fillText(k.label, kx + kw * 0.5, ky + kh * 0.5);
+      }
+
+      targetCtx.restore();
+    }
+
+    function toggleKeyboard() {
+      virtualKeyboard.enabled = !virtualKeyboard.enabled;
+      if (els.keyboardToggleLabel) {
+        els.keyboardToggleLabel.textContent = `Tastiera: ${virtualKeyboard.enabled ? "ON" : "OFF"}`;
+      }
+      appendLog(`Tastiera virtuale: ${virtualKeyboard.enabled ? "ON" : "OFF"}.`);
+
+      if (activeStaticMode && lastStaticLandmarks) {
+        drawHandLandmarks({ landmarks: lastStaticLandmarks });
+      }
+    }
+
+    buildVirtualKeyboardLayout();
+
     /**
      * Crea un mini effetto visivo di scoppietto scalato in base all'intensità del movimento dell'indice.
      */
@@ -1148,12 +1321,14 @@
       if (!landmarksList || landmarksList.length === 0) {
         pinchRect.isHoveredByIndex = false;
         pinchRect.fingerTrackers = {};
+        virtualKeyboard.hoveredKeys.clear();
         return;
       }
 
       const now = performance.now();
       let anyIndexInside = false;
       const seenKeys = new Set();
+      virtualKeyboard.hoveredKeys.clear();
 
       for (let i = 0; i < landmarksList.length; i++) {
         const hand = landmarksList[i];
@@ -1183,6 +1358,11 @@
 
           const fx = tip.x;
           const fy = tip.y;
+          const hoveredKey = getKeyboardKeyAt(fx, fy);
+          if (hoveredKey) {
+            virtualKeyboard.hoveredKeys.add(hoveredKey.label);
+          }
+
           const insideRectNow =
             fx >= pinchRect.x &&
             fx <= pinchRect.x + pinchRect.w &&
@@ -1239,7 +1419,9 @@
                   tracker.moveState = null;
                   spawnPopEffect(fx, fy, intensity);
 
-                  if (tipSpec.index === 8 && insideRectNow) {
+                  if (hoveredKey) {
+                    pressVirtualKey(hoveredKey.label);
+                  } else if (tipSpec.index === 8 && insideRectNow) {
                     pinchRect.lastPopTime = now;
                     pinchRect.popFromPurple = true;
                   }
@@ -1434,6 +1616,7 @@
       const handsLandmarks = result?.landmarks ?? [];
       updatePinchRectangle(handsLandmarks);
       drawPinchRectangle(ctx, canvasW, canvasH);
+      drawVirtualKeyboard(ctx, canvasW, canvasH);
       drawPopEffects(ctx, canvasW, canvasH);
 
       if (handsLandmarks.length === 0) return;
@@ -1974,6 +2157,7 @@
     els.stopBtn?.addEventListener("click", stopCamera);
     els.snapBtn?.addEventListener("click", takeSnapshot);
     els.perfProfileBtn?.addEventListener("click", togglePerfProfile);
+    els.keyboardToggleBtn?.addEventListener("click", toggleKeyboard);
     els.mirrorBtn?.addEventListener("click", toggleMirror);
     els.switchCameraBtn?.addEventListener("click", switchCameraFacing);
     els.imageUpload?.addEventListener("change", handleImageUpload);
