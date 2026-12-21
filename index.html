@@ -1057,8 +1057,6 @@
       { index: 4, label: "Pollice" },
       { index: 8, label: "Indice" },
       { index: 12, label: "Medio" },
-      { index: 16, label: "Anulare" },
-      { index: 20, label: "Mignolo" },
     ];
 
     const PINCH_THRESHOLD = 0.065;
@@ -1144,7 +1142,7 @@
 
     /**
      * Rileva se la punta dell'indice (landmark 8) appartiene al rettangolo (viola)
-     * e fa variare lo scoppietto in base al movimento di ciascuna delle 5 punte delle dita.
+     * e fa variare lo scoppietto in base al movimento di pollice, indice e medio.
      */
     function updateIndexClickRectangle(landmarksList) {
       if (!landmarksList || landmarksList.length === 0) {
