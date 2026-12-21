@@ -2177,10 +2177,15 @@
       appendLog("Log diagnostico svuotato.");
     });
 
-    // Avvio iniziale: verifica contesto sicuro, imposta opzioni predefinite e mostra sagoma demo iniziale
+    // Avvio iniziale: verifica contesto sicuro, imposta opzioni predefinite e clicca automaticamente "Avvia fotocamera"
     checkSecureContextAndCapabilities();
     resetSlidersToDefault().then(() => {
-      showDemoHand();
+      if (els.startBtn && !els.startBtn.disabled) {
+        appendLog("Avvio automatico: click su 'Avvia fotocamera'.");
+        els.startBtn.click();
+      } else {
+        showDemoHand();
+      }
     });
   </script>
 </body>
