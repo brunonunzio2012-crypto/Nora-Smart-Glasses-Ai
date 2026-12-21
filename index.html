@@ -80,10 +80,10 @@
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-blue-500/30 selection:text-blue-200">
+<body class="bg-slate-950 text-slate-100 w-screen h-screen overflow-hidden flex flex-col selection:bg-blue-500/30 selection:text-blue-200">
 
   <!-- Intestazione principale -->
-  <header class="border-b border-slate-800/90 bg-slate-900/75 backdrop-blur-md sticky top-0 z-20">
+  <header class="hidden border-b border-slate-800 bg-slate-900 sticky top-0 z-50 w-full shrink-0">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
@@ -117,10 +117,10 @@
   </header>
 
   <!-- Contenuto principale -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+  <main class="flex-1 w-full h-full p-0 m-0 overflow-hidden">
 
-    <!-- Banner di stato e avvisi/errori -->
-    <section id="status-banner" role="status" aria-live="polite" class="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 transition-colors">
+    <!-- Banner di stato e avvisi/errori (nascosto tra titolo e live) -->
+    <section id="status-banner" role="status" aria-live="polite" class="hidden rounded-2xl border border-slate-800 bg-slate-900/90 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 transition-colors">
       <div class="flex items-start sm:items-center gap-3">
         <div id="status-icon-wrap" class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
           <svg id="status-spinner" class="w-4 h-4 hidden animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -164,13 +164,13 @@
     </section>
 
     <!-- Griglia principale: Viewport Video a piena larghezza -->
-    <div class="grid grid-cols-1 gap-6 items-start">
+    <div class="w-full h-full">
 
       <!-- Viewport Flusso Webcam e Canvas Overlay -->
-      <section class="w-full space-y-4">
-        <div class="rounded-2xl border border-slate-800 bg-slate-900/90 overflow-hidden shadow-xl">
+      <section class="w-full h-full">
+        <div class="w-full h-full bg-slate-950 overflow-hidden">
           <!-- Barra superiore del viewport -->
-          <div class="px-4 py-3 border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-2 bg-slate-900">
+          <div class="hidden px-4 py-3 border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-2 bg-slate-900">
             <div class="flex items-center gap-2">
               <span id="live-indicator" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
               <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Viewport Webcam & Landmark</span>
@@ -192,10 +192,10 @@
           </div>
 
           <!-- Area video + canvas sovrapposto -->
-          <div id="stage-frame" class="relative w-full aspect-video max-h-[75vh] bg-slate-950 checkerboard-bg flex items-center justify-center overflow-hidden">
-            <video id="video" autoplay playsinline muted class="w-full h-full object-contain transition-transform duration-200"></video>
-            <img id="static-image" alt="Anteprima immagine mano" class="hidden w-full h-full object-contain" />
-            <canvas id="canvas" class="absolute inset-0 w-full h-full object-contain pointer-events-none"></canvas>
+          <div id="stage-frame" class="relative w-full h-full bg-slate-950 checkerboard-bg flex items-center justify-center overflow-hidden">
+            <video id="video" autoplay playsinline muted class="w-full h-full object-cover transition-transform duration-200"></video>
+            <img id="static-image" alt="Anteprima immagine mano" class="hidden w-full h-full object-cover" />
+            <canvas id="canvas" class="absolute inset-0 w-full h-full object-cover pointer-events-none"></canvas>
 
             <!-- Overlay placeholder quando la fotocamera è spenta o in errore -->
             <div id="stage-placeholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950/85 backdrop-blur-xs">
@@ -213,7 +213,7 @@
           </div>
 
           <!-- Controlli principali Avvia / Ferma / Immagine / Demo -->
-          <div class="p-4 bg-slate-900/95 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="hidden p-4 bg-slate-900/95 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2.5">
               <button id="start-btn" type="button" class="hidden inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-blue-600/20 transition cursor-pointer">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
@@ -229,7 +229,7 @@
                 <span>Ferma</span>
               </button>
 
-              <button id="snap-btn" type="button" disabled class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/75 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-200 border border-emerald-500/40 font-medium text-xs sm:text-sm transition cursor-pointer" title="Scatta una foto con la silhouette disegnata">
+              <button id="snap-btn" type="button" disabled class="hidden inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/75 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-200 border border-emerald-500/40 font-medium text-xs sm:text-sm transition cursor-pointer" title="Scatta una foto con la silhouette disegnata">
                 <svg class="w-4 h-4 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
                   <circle cx="12" cy="13" r="4" />
@@ -241,7 +241,7 @@
                 <span id="perf-profile-label">Profilo: Qualità</span>
               </button>
 
-              <button id="keyboard-toggle-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-purple-950/75 hover:bg-purple-900/75 text-purple-200 border border-purple-500/40 font-medium text-xs sm:text-sm transition cursor-pointer" title="Mostra o nascondi la tastiera virtuale controllata con lo scoppietto">
+              <button id="keyboard-toggle-btn" type="button" class="hidden inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-purple-950/75 hover:bg-purple-900/75 text-purple-200 border border-purple-500/40 font-medium text-xs sm:text-sm transition cursor-pointer" title="Mostra o nascondi la tastiera virtuale controllata con lo scoppietto">
                 <span id="keyboard-toggle-label">Tastiera: ON</span>
               </button>
 
@@ -260,7 +260,7 @@
               </button>
             </div>
 
-            <div class="text-xs text-slate-400 flex items-center gap-3 font-mono">
+            <div class="text-xs text-slate-400 flex items-center gap-3 font-mono hidden">
               <span class="inline-flex items-center gap-1.5">
                 <span class="w-3 h-3 rounded-full border-2 border-[#0b1d51] bg-[rgba(56,189,248,0.45)] inline-block"></span>
                 <span>Silhouette Blu</span>
@@ -268,8 +268,8 @@
             </div>
           </div>
 
-          <!-- Selettore compatto Stile di Disegno -->
-          <div class="px-4 py-3 bg-slate-950/60 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+          <!-- Selettore compatto Stile di Disegno (nascosto) -->
+          <div class="hidden px-4 py-3 bg-slate-950/60 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2">
               <span class="text-xs font-medium text-slate-300">Stile disegno:</span>
               <span id="draw-style-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30">
@@ -627,9 +627,9 @@
       els.statusSpinner.classList.toggle("hidden", !showSpinner);
       els.statusInfoIcon.classList.toggle("hidden", showSpinner);
 
-      // Reset classi base del banner e dell'icona
+      // Reset classi base del banner e dell'icona (rimane nascosto tra titolo e live)
       els.statusBanner.className =
-        "rounded-2xl border p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 transition-colors";
+        "hidden rounded-2xl border p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 transition-colors";
       els.statusIconWrap.className =
         "w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 sm:mt-0";
 
@@ -674,7 +674,7 @@
           "inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium border bg-amber-950/50 border-amber-500/40 text-amber-200 self-start sm:self-auto";
         els.securityDot.className = "w-2 h-2 rounded-full bg-amber-400";
         els.securityText.textContent = `Contesto Non Sicuro (${protocol})`;
-        els.httpsFallbackBox.classList.remove("hidden");
+        els.httpsFallbackBox.classList.add("hidden");
       }
 
       if (!hasMediaDevices) {
