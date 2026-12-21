@@ -1048,11 +1048,18 @@
       lastTwoHandPinchDist: null,
       isHoveredByIndex: false,
       firstHoverCompleted: false,
-      prevIndexPos: null,
-      indexMoveState: null,
+      fingerTrackers: {},
       lastPopTime: 0,
       popFromPurple: false,
     };
+
+    const FINGER_TIPS = [
+      { index: 4, label: "Pollice" },
+      { index: 8, label: "Indice" },
+      { index: 12, label: "Medio" },
+      { index: 16, label: "Anulare" },
+      { index: 20, label: "Mignolo" },
+    ];
 
     const PINCH_THRESHOLD = 0.065;
     const TOUCH_PINCH_THRESHOLD = 0.032;
@@ -1137,93 +1144,127 @@
 
     /**
      * Rileva se la punta dell'indice (landmark 8) appartiene al rettangolo (viola)
-     * e fa variare lo scoppietto esclusivamente in base al movimento dell'indice.
+     * e fa variare lo scoppietto in base al movimento di ciascuna delle 5 punte delle dita.
      */
     function updateIndexClickRectangle(landmarksList) {
       if (!landmarksList || landmarksList.length === 0) {
         pinchRect.isHoveredByIndex = false;
-        pinchRect.prevIndexPos = null;
-        pinchRect.indexMoveState = null;
+        pinchRect.fingerTrackers = {};
         return;
       }
 
       const now = performance.now();
-      let anyInside = false;
+      let anyIndexInside = false;
+      const seenKeys = new Set();
 
       for (let i = 0; i < landmarksList.length; i++) {
         const hand = landmarksList[i];
         const indexTip = hand?.[8];
-        if (!indexTip) continue;
+        if (indexTip) {
+          const insideIndexNow =
+            indexTip.x >= pinchRect.x &&
+            indexTip.x <= pinchRect.x + pinchRect.w &&
+            indexTip.y >= pinchRect.y &&
+            indexTip.y <= pinchRect.y + pinchRect.h;
 
-        const ix = indexTip.x;
-        const iy = indexTip.y;
-
-        const insideNow =
-          ix >= pinchRect.x &&
-          ix <= pinchRect.x + pinchRect.w &&
-          iy >= pinchRect.y &&
-          iy <= pinchRect.y + pinchRect.h;
-
-        if (insideNow) {
-          anyInside = true;
-          if (!pinchRect.firstHoverCompleted) {
-            pinchRect.firstHoverCompleted = true;
-            appendLog("Punta dell'indice nel rettangolo: resta viola.");
+          if (insideIndexNow) {
+            anyIndexInside = true;
+            if (!pinchRect.firstHoverCompleted) {
+              pinchRect.firstHoverCompleted = true;
+              appendLog("Punta dell'indice nel rettangolo: resta viola.");
+            }
           }
         }
 
-        if (pinchRect.prevIndexPos) {
-          const stepMove = Math.hypot(
-            ix - pinchRect.prevIndexPos.x,
-            iy - pinchRect.prevIndexPos.y
-          );
+        for (const tipSpec of FINGER_TIPS) {
+          const tip = hand?.[tipSpec.index];
+          if (!tip) continue;
 
-          if (!pinchRect.indexMoveState) {
-            if (stepMove > 0.012) {
-              pinchRect.indexMoveState = {
-                startX: pinchRect.prevIndexPos.x,
-                startY: pinchRect.prevIndexPos.y,
-                peakDisplacement: stepMove,
-                accumulatedMove: stepMove,
-                startTime: now,
-              };
-            }
-          } else {
-            const moveState = pinchRect.indexMoveState;
-            if (now - moveState.startTime > 420) {
-              pinchRect.indexMoveState = null;
+          const key = `h${i}_f${tipSpec.index}`;
+          seenKeys.add(key);
+
+          const fx = tip.x;
+          const fy = tip.y;
+          const insideRectNow =
+            fx >= pinchRect.x &&
+            fx <= pinchRect.x + pinchRect.w &&
+            fy >= pinchRect.y &&
+            fy <= pinchRect.y + pinchRect.h;
+
+          let tracker = pinchRect.fingerTrackers[key];
+          if (!tracker) {
+            tracker = {
+              prevPos: { x: fx, y: fy },
+              moveState: null,
+              lastTipPopTime: 0,
+            };
+            pinchRect.fingerTrackers[key] = tracker;
+            continue;
+          }
+
+          if (tracker.prevPos) {
+            const stepMove = Math.hypot(fx - tracker.prevPos.x, fy - tracker.prevPos.y);
+
+            if (!tracker.moveState) {
+              if (stepMove > 0.012) {
+                tracker.moveState = {
+                  startX: tracker.prevPos.x,
+                  startY: tracker.prevPos.y,
+                  peakDisplacement: stepMove,
+                  accumulatedMove: stepMove,
+                  startTime: now,
+                };
+              }
             } else {
-              moveState.accumulatedMove += stepMove;
-              const displacementFromStart = Math.hypot(
-                ix - moveState.startX,
-                iy - moveState.startY
-              );
-              if (displacementFromStart > moveState.peakDisplacement) {
-                moveState.peakDisplacement = displacementFromStart;
-              }
+              const moveState = tracker.moveState;
+              if (now - moveState.startTime > 420) {
+                tracker.moveState = null;
+              } else {
+                moveState.accumulatedMove += stepMove;
+                const displacementFromStart = Math.hypot(
+                  fx - moveState.startX,
+                  fy - moveState.startY
+                );
+                if (displacementFromStart > moveState.peakDisplacement) {
+                  moveState.peakDisplacement = displacementFromStart;
+                }
 
-              // L'indice si è mosso rapidamente e ha iniziato a invertire/tornare verso il punto di partenza
-              const returnedTowardStart =
-                moveState.peakDisplacement >= 0.022 &&
-                displacementFromStart < moveState.peakDisplacement * 0.68 &&
-                moveState.accumulatedMove >= 0.035;
+                // Il dito si è mosso rapidamente e ha iniziato a invertire/tornare verso il punto di partenza
+                const returnedTowardStart =
+                  moveState.peakDisplacement >= 0.022 &&
+                  displacementFromStart < moveState.peakDisplacement * 0.68 &&
+                  moveState.accumulatedMove >= 0.035;
 
-              if (returnedTowardStart && now - pinchRect.lastPopTime > 160) {
-                const intensity = Math.max(0.7, Math.min(2.2, moveState.accumulatedMove * 14));
-                pinchRect.lastPopTime = now;
-                pinchRect.popFromPurple = insideNow;
-                pinchRect.indexMoveState = null;
-                spawnPopEffect(ix, iy, intensity);
-                appendLog(`Scoppietto da movimento indice (intensità ${intensity.toFixed(2)}).`);
+                if (returnedTowardStart && now - tracker.lastTipPopTime > 160) {
+                  const intensity = Math.max(0.7, Math.min(2.2, moveState.accumulatedMove * 14));
+                  tracker.lastTipPopTime = now;
+                  tracker.moveState = null;
+                  spawnPopEffect(fx, fy, intensity);
+
+                  if (tipSpec.index === 8 && insideRectNow) {
+                    pinchRect.lastPopTime = now;
+                    pinchRect.popFromPurple = true;
+                  }
+
+                  appendLog(
+                    `Scoppietto da movimento ${tipSpec.label} (intensità ${intensity.toFixed(2)}).`
+                  );
+                }
               }
             }
           }
-        }
 
-        pinchRect.prevIndexPos = { x: ix, y: iy };
+          tracker.prevPos = { x: fx, y: fy };
+        }
       }
 
-      pinchRect.isHoveredByIndex = anyInside;
+      for (const existingKey of Object.keys(pinchRect.fingerTrackers)) {
+        if (!seenKeys.has(existingKey)) {
+          delete pinchRect.fingerTrackers[existingKey];
+        }
+      }
+
+      pinchRect.isHoveredByIndex = anyIndexInside;
     }
 
     function updatePinchRectangle(landmarksList) {
