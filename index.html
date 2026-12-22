@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Applicazione web interattiva con MediaPipe HandLandmarker, fotocamera telefono, silhouette blu e rettangolo interattivo con pinch, zoom e click." />
+  <meta namACe="description" content="Applicazione web interattiva con MediaPipe HandLandmarker, fotocamera telefono, silhouette blu e rettangolo interattivo con pinch, zoom e click." />
   <meta name="theme-color" content="#020617" />
   <title>Hand Landmarker Studio — index.html</title>
   <!-- Caricamento di Tailwind CSS per una UI moderna, scura e responsiva -->
@@ -196,6 +196,63 @@
             <video id="video" autoplay playsinline muted class="w-full h-full object-cover transition-transform duration-200"></video>
             <img id="static-image" alt="Anteprima immagine mano" class="hidden w-full h-full object-cover" />
             <canvas id="canvas" class="absolute inset-0 w-full h-full object-cover pointer-events-none"></canvas>
+
+            <!-- Finestra interattiva stile ASSISTENTE NOVA (sostituisce il rettangolo sul canvas) -->
+            <div id="nova-window" class="absolute z-20 rounded-2xl border border-slate-500/45 bg-slate-950/78 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden select-none transition-shadow duration-150" style="left: 34%; top: 14%; width: 320px; transform-origin: top left;">
+              <!-- Barra superiore finestra -->
+              <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-700/70 bg-slate-900/60">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+                  <span class="text-[11px] font-mono tracking-[0.18em] text-slate-300 uppercase">ASSISTENTE</span>
+                </div>
+                <div class="flex items-center gap-3 text-slate-300 text-sm font-mono">
+                  <button id="nova-min-btn" type="button" class="hover:text-white cursor-pointer leading-none" title="Riduci">-</button>
+                  <button id="nova-max-btn" type="button" class="hover:text-white cursor-pointer leading-none" title="Espandi">+</button>
+                  <button id="nova-close-btn" type="button" class="hover:text-rose-400 cursor-pointer leading-none" title="Chiudi">×</button>
+                </div>
+              </div>
+
+              <!-- Corpo chat -->
+              <div id="nova-body" class="p-3.5 flex flex-col gap-2.5">
+                <div class="flex items-center gap-2 text-[10px] font-mono tracking-[0.14em] text-emerald-400 uppercase">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                  <span>ASSISTENTE SIMULATO · RISPOSTE ONLINE</span>
+                </div>
+
+                <div id="nova-messages" class="flex flex-col gap-2 max-h-56 overflow-y-auto pr-0.5">
+                  <!-- Messaggio di benvenuto NOVA -->
+                  <div class="rounded-2xl border border-slate-600/60 bg-slate-800/70 p-3 text-xs leading-relaxed text-slate-100">
+                    <div class="text-[10px] font-mono tracking-wider text-slate-400 uppercase mb-1">NOVA</div>
+                    Ciao, sono NOVA. Sullo sfondo c'è il mondo reale con la guida AR. Prova a chiedermi la strada per la stazione.
+                  </div>
+
+                  <!-- Notifica Marta -->
+                  <div class="rounded-2xl border border-amber-500/40 bg-amber-950/35 p-3 text-xs leading-relaxed text-amber-50">
+                    Marta ti ha scritto. Vuoi rispondere?
+                    <button id="nova-open-msg-btn" type="button" class="ml-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full border border-slate-400/50 bg-slate-800/75 hover:bg-slate-700/80 text-[11px] font-medium text-slate-100 transition cursor-pointer">
+                      Apri messaggi
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Azioni rapide -->
+                <div class="flex flex-wrap gap-1.5 pt-0.5">
+                  <button type="button" class="nova-chip px-2.5 py-1 rounded-full border border-slate-500/45 bg-slate-800/65 hover:bg-slate-700/80 text-[11px] text-slate-200 transition cursor-pointer">Che ore sono?</button>
+                  <button type="button" class="nova-chip px-2.5 py-1 rounded-full border border-slate-500/45 bg-slate-800/65 hover:bg-slate-700/80 text-[11px] text-slate-200 transition cursor-pointer">Come arrivo alla stazione?</button>
+                  <button type="button" class="nova-chip px-2.5 py-1 rounded-full border border-slate-500/45 bg-slate-800/65 hover:bg-slate-700/80 text-[11px] text-slate-200 transition cursor-pointer">Aiutami a studiare</button>
+                  <button type="button" class="nova-chip px-2.5 py-1 rounded-full border border-slate-500/45 bg-slate-800/65 hover:bg-slate-700/80 text-[11px] text-slate-200 transition cursor-pointer">Cosa posso fare con i gesti?</button>
+                  <button type="button" class="nova-chip px-2.5 py-1 rounded-full border border-slate-500/45 bg-slate-800/65 hover:bg-slate-700/80 text-[11px] text-slate-200 transition cursor-pointer">Cosa c'è qui intorno?</button>
+                </div>
+
+                <!-- Input + Invia -->
+                <form id="nova-form" class="flex items-center gap-2 pt-1">
+                  <input id="nova-input" type="text" placeholder="Chiedi qualcosa a NOVA" class="flex-1 min-w-0 rounded-xl border border-slate-600/60 bg-slate-900/80 px-3 py-2 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-400/70" />
+                  <button type="submit" class="px-3.5 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-xs tracking-wide transition cursor-pointer shrink-0">
+                    INVIA
+                  </button>
+                </form>
+              </div>
+            </div>
 
             <!-- Overlay placeholder quando la fotocamera è spenta o in errore -->
             <div id="stage-placeholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950/85 backdrop-blur-xs">
@@ -536,6 +593,17 @@
 
       diagnosticLog: document.getElementById("diagnostic-log"),
       clearLogBtn: document.getElementById("clear-log-btn"),
+
+      novaWindow: document.getElementById("nova-window"),
+      novaBody: document.getElementById("nova-body"),
+      novaMessages: document.getElementById("nova-messages"),
+      novaForm: document.getElementById("nova-form"),
+      novaInput: document.getElementById("nova-input"),
+      novaMinBtn: document.getElementById("nova-min-btn"),
+      novaMaxBtn: document.getElementById("nova-max-btn"),
+      novaCloseBtn: document.getElementById("nova-close-btn"),
+      novaOpenMsgBtn: document.getElementById("nova-open-msg-btn"),
+      novaChips: document.querySelectorAll(".nova-chip"),
     };
 
     const ctx = els.canvas.getContext("2d");
@@ -1064,7 +1132,7 @@
     ];
 
     const PINCH_THRESHOLD = 0.065;
-    const TOUCH_PINCH_THRESHOLD = 0.042;
+    const TOUCH_PINCH_THRESHOLD = 0.038;
     const MIN_RECT_W = 0.10;
     const MAX_RECT_W = 0.85;
     const MIN_RECT_H = 0.09;
@@ -1640,12 +1708,9 @@
     }
 
     function drawPinchRectangle(targetCtx, canvasW, canvasH) {
-      if (!targetCtx) return;
-      const rx = pinchRect.x * canvasW;
-      const ry = pinchRect.y * canvasH;
-      const rw = pinchRect.w * canvasW;
-      const rh = pinchRect.h * canvasH;
-      const radius = Math.min(16, rw * 0.12, rh * 0.12);
+      const win = els.novaWindow;
+      if (!win) return;
+
       const isPopRed =
         pinchRect.popFromPurple &&
         pinchRect.lastPopTime > 0 &&
@@ -1654,85 +1719,136 @@
         pinchRect.popFromPurple = false;
       }
 
-      targetCtx.save();
-      targetCtx.beginPath();
-      targetCtx.roundRect(rx, ry, rw, rh, radius);
+      // Sincronizza posizione e dimensione della finestra HTML con le coordinate del pinch
+      win.style.left = `${(pinchRect.x * 100).toFixed(2)}%`;
+      win.style.top = `${(pinchRect.y * 100).toFixed(2)}%`;
+      win.style.width = `${Math.max(240, Math.round(pinchRect.w * (els.stageFrame?.clientWidth || canvasW || 1000)))}px`;
 
       if (isPopRed) {
-        targetCtx.fillStyle = "rgba(239, 68, 68, 0.36)";
-        targetCtx.lineWidth = 4;
-        targetCtx.strokeStyle = "#f87171";
+        win.style.borderColor = "#f87171";
+        win.style.boxShadow = "0 0 0 2px rgba(248,113,113,0.45), 0 20px 45px rgba(2,6,23,0.75)";
       } else if (pinchRect.isGrabbed) {
-        targetCtx.fillStyle = "rgba(250, 204, 21, 0.28)";
-        targetCtx.lineWidth = 4;
-        targetCtx.strokeStyle = "#facc15";
+        win.style.borderColor = "#facc15";
+        win.style.boxShadow = "0 0 0 2px rgba(250,204,21,0.45), 0 20px 45px rgba(2,6,23,0.75)";
       } else if (pinchRect.isHoveredByIndex) {
-        targetCtx.fillStyle = "rgba(168, 85, 247, 0.34)";
-        targetCtx.lineWidth = 3.5;
-        targetCtx.strokeStyle = "#c084fc";
+        win.style.borderColor = "#c084fc";
+        win.style.boxShadow = "0 0 0 2px rgba(192,132,252,0.45), 0 20px 45px rgba(2,6,23,0.75)";
       } else {
-        targetCtx.fillStyle = "rgba(59, 130, 246, 0.20)";
-        targetCtx.lineWidth = 2.5;
-        targetCtx.strokeStyle = "#60a5fa";
+        win.style.borderColor = "rgba(100,116,139,0.45)";
+        win.style.boxShadow = "0 20px 45px rgba(2,6,23,0.7)";
       }
-      targetCtx.fill();
-      targetCtx.stroke();
-
-      targetCtx.fillStyle = isPopRed
-        ? "#fecaca"
-        : pinchRect.isHoveredByIndex && !pinchRect.isGrabbed
-        ? "#f3e8ff"
-        : "#f8fafc";
-      targetCtx.font = "600 13px Inter, system-ui, sans-serif";
-      targetCtx.textAlign = "center";
-      targetCtx.textBaseline = "middle";
-      const labelText = isPopRed
-        ? "Scoppietto! (Rosso)"
-        : pinchRect.lastTwoHandPinchDist !== null
-        ? "Zoom / Dezoom a 2 mani"
-        : pinchRect.isGrabbed
-        ? "Trascina con pinch"
-        : pinchRect.isHoveredByIndex
-        ? "Indice sopra (Viola)"
-        : "Pizzica o tocca con indice";
-      targetCtx.fillText(labelText, rx + rw * 0.5, ry + rh * 0.5);
-      targetCtx.restore();
     }
 
     /**
-     * Disegna connessioni e landmark sul canvas in base allo stile selezionato.
+     * Logica simulata dell'assistente NOVA nella finestra interattiva.
+     */
+    function addNovaMessage(text, isUser = false) {
+      if (!els.novaMessages) return;
+      const bubble = document.createElement("div");
+      if (isUser) {
+        bubble.className =
+          "self-end max-w-[88%] rounded-2xl border border-sky-400/40 bg-sky-500/20 px-3 py-2 text-xs text-sky-50";
+        bubble.textContent = text;
+      } else {
+        bubble.className =
+          "rounded-2xl border border-slate-600/60 bg-slate-800/75 p-2.5 text-xs leading-relaxed text-slate-100";
+        const label = document.createElement("div");
+        label.className = "text-[10px] font-mono tracking-wider text-slate-400 uppercase mb-0.5";
+        label.textContent = "NOVA";
+        const body = document.createElement("div");
+        body.textContent = text;
+        bubble.appendChild(label);
+        bubble.appendChild(body);
+      }
+      els.novaMessages.appendChild(bubble);
+      els.novaMessages.scrollTop = els.novaMessages.scrollHeight;
+    }
+
+    function replyAsNova(question) {
+      const q = question.toLowerCase();
+      let reply = "Sono qui! Chiedimi pure indicazioni, gesti o informazioni sui dintorni.";
+      if (q.includes("ore")) {
+        const now = new Date();
+        reply = `Sono le ${now.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}.`;
+      } else if (q.includes("stazione")) {
+        reply = "Per la stazione prosegui dritto per 300 metri e gira a destra alla rotonda.";
+      } else if (q.includes("studiare")) {
+        reply = "Dimmi l'argomento e ti preparo un riassunto rapido e tre domande per ripassare.";
+      } else if (q.includes("gesti")) {
+        reply = "Puoi pizzicare con pollice e indice per spostare la finestra, usare due mani per ridimensionarla e fare uno scoppietto sui pulsanti.";
+      } else if (q.includes("intorno")) {
+        reply = "Qui vicino ci sono un bar aperto, la fermata del bus a 120 metri e una libreria.";
+      }
+      addNovaMessage(reply, false);
+    }
+
+    els.novaForm?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = els.novaInput?.value.trim();
+      if (!text) return;
+      addNovaMessage(text, true);
+      els.novaInput.value = "";
+      replyAsNova(text);
+    });
+
+    els.novaChips?.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const text = chip.textContent?.trim();
+        if (!text) return;
+        addNovaMessage(text, true);
+        replyAsNova(text);
+      });
+    });
+
+    els.novaOpenMsgBtn?.addEventListener("click", () => {
+      addNovaMessage("Marta: «Ciao! Ci vediamo tra 10 minuti vicino alla stazione?»", false);
+    });
+
+    els.novaMinBtn?.addEventListener("click", () => {
+      els.novaBody?.classList.toggle("hidden");
+    });
+
+    els.novaMaxBtn?.addEventListener("click", () => {
+      els.novaBody?.classList.remove("hidden");
+      pinchRect.w = 0.42;
+      pinchRect.h = 0.56;
+      drawPinchRectangle(ctx, els.canvas.width, els.canvas.height);
+    });
+
+    els.novaCloseBtn?.addEventListener("click", () => {
+      els.novaWindow?.classList.add("hidden");
+    });
+
+    /**
+     * Disegna sul canvas i landmark delle mani, il rettangolo interattivo (finestra NOVA),
+     * i pulsanti live, la tastiera virtuale e gli effetti di scoppietto.
      */
     function drawHandLandmarks(result) {
       if (!ctx) return;
-
       const canvasW = els.canvas.width;
       const canvasH = els.canvas.height;
+      if (canvasW <= 0 || canvasH <= 0) return;
+
       ctx.clearRect(0, 0, canvasW, canvasH);
 
-      const handsLandmarks = result?.landmarks ?? [];
-      updatePinchRectangle(handsLandmarks);
+      const landmarksList = result?.landmarks ?? [];
+      updatePinchRectangle(landmarksList);
       drawPinchRectangle(ctx, canvasW, canvasH);
       drawLiveButtons(ctx, canvasW, canvasH);
       drawVirtualKeyboard(ctx, canvasW, canvasH);
       drawPopEffects(ctx, canvasW, canvasH);
 
-      if (handsLandmarks.length === 0) return;
-
-      if (!drawingUtils) {
-        drawingUtils = new DrawingUtils(ctx);
-      }
-
       const activePinchCenters = [];
 
-      for (const landmarks of handsLandmarks) {
+      for (const landmarks of landmarksList) {
         if (drawStyle === "silhouette" || drawStyle === "hybrid") {
           drawUnifiedHandSilhouette(ctx, landmarks, canvasW, canvasH);
         }
 
-        if (drawStyle === "hybrid" || drawStyle === "skeleton") {
+        if (drawingUtils && (drawStyle === "skeleton" || drawStyle === "hybrid")) {
           drawingUtils.drawConnectors(landmarks, HandLandmarker.HAND_CONNECTIONS, {
             color: "#38bdf8",
-            lineWidth: perfProfile === "turbo60" ? 2.5 : 3.5,
+            lineWidth: perfProfile === "turbo60" ? 2 : 3,
           });
           drawingUtils.drawLandmarks(landmarks, {
             color: "#f8fafc",
