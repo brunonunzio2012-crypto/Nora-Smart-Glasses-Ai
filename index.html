@@ -200,15 +200,15 @@
             <!-- Finestra interattiva stile ASSISTENTE NOVA (sostituisce il rettangolo sul canvas) -->
             <div id="nova-window" class="absolute z-20 rounded-2xl border border-slate-500/45 bg-slate-950/78 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden select-none transition-shadow duration-150" style="left: 34%; top: 14%; width: 320px; transform-origin: top left;">
               <!-- Barra superiore finestra -->
-              <div id="nova-header" class="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-700/70 bg-slate-900/60 transition-colors duration-150">
+              <div id="nova-header" data-nova-block="header" class="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-700/70 bg-slate-900/60 transition-colors duration-150">
                 <div class="flex items-center gap-2">
                   <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
                   <span class="text-[11px] font-mono tracking-[0.18em] text-slate-300 uppercase">ASSISTENTE</span>
                 </div>
                 <div class="flex items-center gap-3 text-slate-300 text-sm font-mono">
-                  <button id="nova-min-btn" type="button" class="hover:text-white cursor-pointer leading-none" title="Riduci">-</button>
-                  <button id="nova-max-btn" type="button" class="hover:text-white cursor-pointer leading-none" title="Espandi">+</button>
-                  <button id="nova-close-btn" type="button" class="hover:text-rose-400 cursor-pointer leading-none" title="Chiudi">×</button>
+                  <button id="nova-min-btn" type="button" class="hover:text-white cursor-pointer leading-none px-1 rounded" title="Riduci">-</button>
+                  <button id="nova-max-btn" type="button" class="hover:text-white cursor-pointer leading-none px-1 rounded" title="Espandi">+</button>
+                  <button id="nova-close-btn" type="button" class="hover:text-rose-400 cursor-pointer leading-none px-1 rounded" title="Chiudi">×</button>
                 </div>
               </div>
 
@@ -221,13 +221,13 @@
 
                 <div id="nova-messages" class="flex flex-col gap-2 max-h-56 overflow-y-auto pr-0.5">
                   <!-- Messaggio di benvenuto NOVA -->
-                  <div class="rounded-2xl border border-slate-600/60 bg-slate-800/70 p-3 text-xs leading-relaxed text-slate-100">
+                  <div id="nova-card-welcome" data-nova-block="welcome" class="rounded-2xl border border-slate-600/60 bg-slate-800/70 p-3 text-xs leading-relaxed text-slate-100 transition-colors duration-150">
                     <div class="text-[10px] font-mono tracking-wider text-slate-400 uppercase mb-1">NOVA</div>
                     Ciao, sono NOVA. Sullo sfondo c'è il mondo reale con la guida AR. Prova a chiedermi la strada per la stazione.
                   </div>
 
                   <!-- Notifica Marta -->
-                  <div class="rounded-2xl border border-amber-500/40 bg-amber-950/35 p-3 text-xs leading-relaxed text-amber-50">
+                  <div id="nova-card-marta" data-nova-block="marta" class="rounded-2xl border border-amber-500/40 bg-amber-950/35 p-3 text-xs leading-relaxed text-amber-50 transition-colors duration-150">
                     Marta ti ha scritto. Vuoi rispondere?
                     <button id="nova-open-msg-btn" type="button" class="ml-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full border border-slate-400/50 bg-slate-800/75 hover:bg-slate-700/80 text-[11px] font-medium text-slate-100 transition cursor-pointer">
                       Apri messaggi
@@ -236,7 +236,7 @@
                 </div>
 
                 <!-- Azioni rapide -->
-                <div class="flex flex-wrap gap-1.5 pt-0.5">
+                <div id="nova-card-chips" data-nova-block="chips" class="flex flex-wrap gap-1.5 pt-0.5 p-1 rounded-xl border border-transparent transition-colors duration-150">
                   <button type="button" class="nova-chip px-2.5 py-1 rounded-full border border-slate-500/45 bg-slate-800/65 hover:bg-slate-700/80 text-[11px] text-slate-200 transition cursor-pointer">Che ore sono?</button>
                   <button type="button" class="nova-chip px-2.5 py-1 rounded-full border border-slate-500/45 bg-slate-800/65 hover:bg-slate-700/80 text-[11px] text-slate-200 transition cursor-pointer">Come arrivo alla stazione?</button>
                   <button type="button" class="nova-chip px-2.5 py-1 rounded-full border border-slate-500/45 bg-slate-800/65 hover:bg-slate-700/80 text-[11px] text-slate-200 transition cursor-pointer">Aiutami a studiare</button>
@@ -245,7 +245,7 @@
                 </div>
 
                 <!-- Input + Invia -->
-                <form id="nova-form" class="flex items-center gap-2 pt-1">
+                <form id="nova-form" data-nova-block="input" class="flex items-center gap-2 pt-1 p-1 rounded-xl border border-transparent transition-colors duration-150">
                   <input id="nova-input" type="text" placeholder="Chiedi qualcosa a NOVA" class="flex-1 min-w-0 rounded-xl border border-slate-600/60 bg-slate-900/80 px-3 py-2 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-400/70" />
                   <button type="submit" class="px-3.5 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-xs tracking-wide transition cursor-pointer shrink-0">
                     INVIA
@@ -597,6 +597,9 @@
       novaWindow: document.getElementById("nova-window"),
       novaHeader: document.getElementById("nova-header"),
       novaBody: document.getElementById("nova-body"),
+      novaCardWelcome: document.getElementById("nova-card-welcome"),
+      novaCardMarta: document.getElementById("nova-card-marta"),
+      novaCardChips: document.getElementById("nova-card-chips"),
       novaMessages: document.getElementById("nova-messages"),
       novaForm: document.getElementById("nova-form"),
       novaInput: document.getElementById("nova-input"),
@@ -1122,12 +1125,76 @@
       offsetY: 0,
       lastTwoHandPinchDist: null,
       isHoveredByIndex: false,
-      isHeaderHovered: false,
       firstHoverCompleted: false,
       fingerTrackers: {},
       lastPopTime: 0,
       popFromPurple: false,
+      hoveredInnerId: null,
+      pressedInnerId: null,
+      pressedInnerTime: 0,
     };
+
+    // Definizione dei rettangoli interni collegati al rettangolo padre (finestra NOVA)
+    function getLinkedInnerElements() {
+      return [
+        { id: "header", el: els.novaHeader, baseBorder: "rgba(51,65,85,0.7)", baseBg: "rgba(15,23,42,0.6)" },
+        { id: "welcome", el: els.novaCardWelcome, baseBorder: "rgba(71,85,105,0.6)", baseBg: "rgba(30,41,59,0.7)" },
+        { id: "marta", el: els.novaCardMarta, baseBorder: "rgba(245,158,11,0.4)", baseBg: "rgba(69,26,3,0.35)" },
+        { id: "chips", el: els.novaCardChips, baseBorder: "transparent", baseBg: "transparent" },
+        { id: "input", el: els.novaForm, baseBorder: "transparent", baseBg: "transparent" },
+      ];
+    }
+
+    /**
+     * Restituisce il rettangolo interno collegato sotto le coordinate normalizzate (0..1)
+     * rispetto al contenitore stageFrame.
+     */
+    function getNovaInnerRectHit(normX, normY) {
+      if (!els.stageFrame || !els.novaWindow || els.novaWindow.classList.contains("hidden")) {
+        return null;
+      }
+      const stageRect = els.stageFrame.getBoundingClientRect();
+      const px = stageRect.left + normX * stageRect.width;
+      const py = stageRect.top + normY * stageRect.height;
+
+      for (const item of getLinkedInnerElements()) {
+        if (!item.el || item.el.offsetParent === null) continue;
+        const r = item.el.getBoundingClientRect();
+        if (px >= r.left && px <= r.right && py >= r.top && py <= r.bottom) {
+          return item;
+        }
+      }
+      return null;
+    }
+
+    /**
+     * Aggiorna lo stile visivo dei rettangoli interni collegati al rettangolo padre.
+     */
+    function drawLinkedInnerRects() {
+      const now = performance.now();
+      for (const item of getLinkedInnerElements()) {
+        if (!item.el) continue;
+        const isPressed =
+          pinchRect.pressedInnerId === item.id &&
+          pinchRect.pressedInnerTime > 0 &&
+          now - pinchRect.pressedInnerTime <= POP_RECT_FLASH_MS;
+        const isHovered = pinchRect.hoveredInnerId === item.id;
+
+        if (isPressed) {
+          item.el.style.borderColor = "#f87171";
+          item.el.style.boxShadow = "0 0 0 2px rgba(248,113,113,0.45)";
+        } else if (pinchRect.isGrabbed && item.id === "header") {
+          item.el.style.borderColor = "#facc15";
+          item.el.style.boxShadow = "0 0 0 1px rgba(250,204,21,0.4)";
+        } else if (isHovered) {
+          item.el.style.borderColor = "#c084fc";
+          item.el.style.boxShadow = "0 0 0 1px rgba(192,132,252,0.45)";
+        } else {
+          item.el.style.borderColor = item.baseBorder;
+          item.el.style.boxShadow = "none";
+        }
+      }
+    }
 
     const FINGER_TIPS = [
       { index: 8, label: "Indice" },
@@ -1174,40 +1241,16 @@
       return null;
     }
 
-    /**
-     * Restituisce il pulsante o l'area della barra superiore della finestra NOVA alle coordinate normalizzate.
-     */
-    function getNovaHeaderHit(normX, normY) {
-      const win = els.novaWindow;
-      const header = els.novaHeader;
-      const stage = els.stageFrame;
-      if (!win || !header || !stage || win.classList.contains("hidden")) return null;
-
-      const stageRect = stage.getBoundingClientRect();
-      if (stageRect.width <= 0 || stageRect.height <= 0) return null;
-
-      const px = stageRect.left + normX * stageRect.width;
-      const py = stageRect.top + normY * stageRect.height;
-      const hRect = header.getBoundingClientRect();
-
-      if (px < hRect.left || px > hRect.right || py < hRect.top || py > hRect.bottom) {
-        return null;
+    function pressLiveButton(btn) {
+      if (!btn) return;
+      btn.lastPressTime = performance.now();
+      if (btn.id === "tastiera") {
+        toggleKeyboard();
+        appendLog("Rettangolo live 'Tastiera' cliccato con scoppietto.");
+      } else if (btn.id === "scatta") {
+        takeSnapshot();
+        appendLog("Rettangolo live 'Scatta' cliccato con scoppietto.");
       }
-
-      const controls = [
-        { el: els.novaMinBtn, id: "min" },
-        { el: els.novaMaxBtn, id: "max" },
-        { el: els.novaCloseBtn, id: "close" },
-      ];
-      for (const c of controls) {
-        if (!c.el) continue;
-        const r = c.el.getBoundingClientRect();
-        const pad = 8;
-        if (px >= r.left - pad && px <= r.right + pad && py >= r.top - pad && py <= r.bottom + pad) {
-          return c.id;
-        }
-      }
-      return "header";
     }
 
     function drawLiveButtons(targetCtx, canvasW, canvasH) {
@@ -1502,7 +1545,7 @@
 
       if (!landmarksList || landmarksList.length === 0) {
         pinchRect.isHoveredByIndex = false;
-        pinchRect.isHeaderHovered = false;
+        pinchRect.hoveredInnerId = null;
         pinchRect.fingerTrackers = {};
         virtualKeyboard.hoveredKeys.clear();
         return;
@@ -1510,7 +1553,7 @@
 
       const now = performance.now();
       let anyIndexInside = false;
-      let anyHeaderHovered = false;
+      let currentInnerHitId = null;
       const seenKeys = new Set();
       virtualKeyboard.hoveredKeys.clear();
 
@@ -1523,8 +1566,10 @@
             hoveredBtn.isHovered = true;
           }
 
-          if (getNovaHeaderHit(indexTip.x, indexTip.y)) {
-            anyHeaderHovered = true;
+          const innerHit = getNovaInnerRectHit(indexTip.x, indexTip.y);
+          if (innerHit) {
+            currentInnerHitId = innerHit.id;
+            anyIndexInside = true;
           }
 
           const insideIndexNow =
@@ -1552,8 +1597,7 @@
           const fx = tip.x;
           const fy = tip.y;
           const hoveredBtn = getLiveButtonAt(fx, fy);
-          const hoveredHeaderPart = hoveredBtn ? null : getNovaHeaderHit(fx, fy);
-          const hoveredKey = hoveredBtn || hoveredHeaderPart ? null : getKeyboardKeyAt(fx, fy);
+          const hoveredKey = hoveredBtn ? null : getKeyboardKeyAt(fx, fy);
           if (hoveredKey) {
             virtualKeyboard.hoveredKeys.add(hoveredKey.label);
           }
@@ -1616,20 +1660,22 @@
 
                   if (hoveredBtn) {
                     pressLiveButton(hoveredBtn);
-                  } else if (hoveredHeaderPart === "min") {
-                    els.novaMinBtn?.click();
-                    appendLog("Pulsante '-' nella barra superiore cliccato con scoppietto.");
-                  } else if (hoveredHeaderPart === "max") {
-                    els.novaMaxBtn?.click();
-                    appendLog("Pulsante '+' nella barra superiore cliccato con scoppietto.");
-                  } else if (hoveredHeaderPart === "close") {
-                    els.novaCloseBtn?.click();
-                    appendLog("Pulsante '×' nella barra superiore cliccato con scoppietto.");
                   } else if (hoveredKey) {
                     pressVirtualKey(hoveredKey.label);
-                  } else if (tipSpec.index === 8 && insideRectNow) {
-                    pinchRect.lastPopTime = now;
-                    pinchRect.popFromPurple = true;
+                  } else if (tipSpec.index === 8) {
+                    const poppedInner = getNovaInnerRectHit(fx, fy);
+                    if (poppedInner) {
+                      pinchRect.pressedInnerId = poppedInner.id;
+                      pinchRect.pressedInnerTime = now;
+                      pinchRect.lastPopTime = now;
+                      pinchRect.popFromPurple = true;
+                      if (poppedInner.id === "marta") {
+                        els.novaOpenMsgBtn?.click();
+                      }
+                    } else if (insideRectNow) {
+                      pinchRect.lastPopTime = now;
+                      pinchRect.popFromPurple = true;
+                    }
                   }
 
                   appendLog(
@@ -1651,7 +1697,7 @@
       }
 
       pinchRect.isHoveredByIndex = anyIndexInside;
-      pinchRect.isHeaderHovered = anyHeaderHovered;
+      pinchRect.hoveredInnerId = currentInnerHitId;
     }
 
     function updatePinchRectangle(landmarksList) {
@@ -1781,14 +1827,162 @@
         win.style.boxShadow = "0 20px 45px rgba(2,6,23,0.7)";
       }
 
-      if (els.novaHeader) {
-        if (pinchRect.isGrabbed) {
-          els.novaHeader.style.backgroundColor = "rgba(250, 204, 21, 0.22)";
-        } else if (pinchRect.isHeaderHovered) {
-          els.novaHeader.style.backgroundColor = "rgba(192, 132, 252, 0.28)";
-        } else {
-          els.novaHeader.style.backgroundColor = "";
+      // Aggiorna anche l'evidenziazione dei rettangoli interni collegati
+      drawLinkedInnerRects();
+    }
+
+    /**
+     * Logica simulata dell'assistente NOVA nella finestra interattiva.
+     */
+    function addNovaMessage(text, isUser = false) {
+      if (!els.novaMessages) return;
+      const bubble = document.createElement("div");
+      if (isUser) {
+        bubble.className =
+          "self-end max-w-[88%] rounded-2xl border border-sky-400/40 bg-sky-500/20 px-3 py-2 text-xs text-sky-50";
+        bubble.textContent = text;
+      } else {
+        bubble.className =
+          "rounded-2xl border border-slate-600/60 bg-slate-800/75 p-2.5 text-xs leading-relaxed text-slate-100";
+        const label = document.createElement("div");
+        label.className = "text-[10px] font-mono tracking-wider text-slate-400 uppercase mb-0.5";
+        label.textContent = "NOVA";
+        const body = document.createElement("div");
+        body.textContent = text;
+        bubble.appendChild(label);
+        bubble.appendChild(body);
+      }
+      els.novaMessages.appendChild(bubble);
+      els.novaMessages.scrollTop = els.novaMessages.scrollHeight;
+    }
+
+    function replyAsNova(question) {
+      const q = question.toLowerCase();
+      let reply = "Sono qui! Chiedimi pure indicazioni, gesti o informazioni sui dintorni.";
+      if (q.includes("ore")) {
+        const now = new Date();
+        reply = `Sono le ${now.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}.`;
+      } else if (q.includes("stazione")) {
+        reply = "Per la stazione prosegui dritto per 300 metri e gira a destra alla rotonda.";
+      } else if (q.includes("studiare")) {
+        reply = "Dimmi l'argomento e ti preparo un riassunto rapido e tre domande per ripassare.";
+      } else if (q.includes("gesti")) {
+        reply = "Puoi pizzicare con pollice e indice per spostare la finestra, usare due mani per ridimensionarla e fare uno scoppietto sui pulsanti.";
+      } else if (q.includes("intorno")) {
+        reply = "Qui vicino ci sono un bar aperto, la fermata del bus a 120 metri e una libreria.";
+      }
+      addNovaMessage(reply, false);
+    }
+
+    els.novaForm?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = els.novaInput?.value.trim();
+      if (!text) return;
+      addNovaMessage(text, true);
+      els.novaInput.value = "";
+      replyAsNova(text);
+    });
+
+    els.novaChips?.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const text = chip.textContent?.trim();
+        if (!text) return;
+        addNovaMessage(text, true);
+        replyAsNova(text);
+      });
+    });
+
+    els.novaOpenMsgBtn?.addEventListener("click", () => {
+      addNovaMessage("Marta: «Ciao! Ci vediamo tra 10 minuti vicino alla stazione?»", false);
+    });
+
+    els.novaMinBtn?.addEventListener("click", () => {
+      els.novaBody?.classList.toggle("hidden");
+    });
+
+    els.novaMaxBtn?.addEventListener("click", () => {
+      els.novaBody?.classList.remove("hidden");
+      pinchRect.w = 0.42;
+      pinchRect.h = 0.56;
+      drawPinchRectangle(ctx, els.canvas.width, els.canvas.height);
+    });
+
+    els.novaCloseBtn?.addEventListener("click", () => {
+      els.novaWindow?.classList.add("hidden");
+    });
+
+    /**
+     * Disegna sul canvas i landmark delle mani, il rettangolo interattivo (finestra NOVA),
+     * i pulsanti live, la tastiera virtuale e gli effetti di scoppietto.
+     */
+    function drawHandLandmarks(result) {
+      if (!ctx) return;
+      const canvasW = els.canvas.width;
+      const canvasH = els.canvas.height;
+      if (canvasW <= 0 || canvasH <= 0) return;
+
+      ctx.clearRect(0, 0, canvasW, canvasH);
+
+      const landmarksList = result?.landmarks ?? [];
+      updatePinchRectangle(landmarksList);
+      drawPinchRectangle(ctx, canvasW, canvasH);
+      drawLiveButtons(ctx, canvasW, canvasH);
+      drawVirtualKeyboard(ctx, canvasW, canvasH);
+      drawPopEffects(ctx, canvasW, canvasH);
+
+      const activePinchCenters = [];
+
+      for (const landmarks of landmarksList) {
+        if (drawStyle === "silhouette" || drawStyle === "hybrid") {
+          drawUnifiedHandSilhouette(ctx, landmarks, canvasW, canvasH);
         }
+
+        if (drawingUtils && (drawStyle === "skeleton" || drawStyle === "hybrid")) {
+          drawingUtils.drawConnectors(landmarks, HandLandmarker.HAND_CONNECTIONS, {
+            color: "#38bdf8",
+            lineWidth: perfProfile === "turbo60" ? 2 : 3,
+          });
+          drawingUtils.drawLandmarks(landmarks, {
+            color: "#f8fafc",
+            lineWidth: perfProfile === "turbo60" ? 1.5 : 2,
+          });
+        }
+
+        // Evidenzia il pinch (pollice 4 + indice 8) di ciascuna mano
+        const thumb = landmarks[4];
+        const indexTip = landmarks[8];
+        if (thumb && indexTip) {
+          const dist = Math.hypot(thumb.x - indexTip.x, thumb.y - indexTip.y);
+          const isPinching = dist <= TOUCH_PINCH_THRESHOLD;
+          if (isPinching) {
+            activePinchCenters.push({
+              x: ((thumb.x + indexTip.x) * 0.5) * canvasW,
+              y: ((thumb.y + indexTip.y) * 0.5) * canvasH,
+            });
+          }
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(thumb.x * canvasW, thumb.y * canvasH);
+          ctx.lineTo(indexTip.x * canvasW, indexTip.y * canvasH);
+          ctx.lineWidth = isPinching ? 3.5 : 1.5;
+          ctx.setLineDash(isPinching ? [] : [5, 5]);
+          ctx.strokeStyle = isPinching ? "#facc15" : "rgba(148, 163, 184, 0.65)";
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Collega visivamente i due punti di pinch quando entrambe le mani stanno pizzicando
+      if (activePinchCenters.length >= 2) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(activePinchCenters[0].x, activePinchCenters[0].y);
+        ctx.lineTo(activePinchCenters[1].x, activePinchCenters[1].y);
+        ctx.lineWidth = 3;
+        ctx.setLineDash([7, 5]);
+        ctx.strokeStyle = "#facc15";
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
