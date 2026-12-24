@@ -195,7 +195,7 @@
           <div id="stage-frame" class="relative w-full h-full bg-slate-950 checkerboard-bg flex items-center justify-center overflow-hidden">
             <video id="video" autoplay playsinline muted class="w-full h-full object-cover transition-transform duration-200"></video>
             <img id="static-image" alt="Anteprima immagine mano" class="hidden w-full h-full object-cover" />
-            <canvas id="canvas" class="absolute inset-0 w-full h-full object-cover pointer-events-none"></canvas>
+            <canvas id="canvas" class="absolute inset-0 z-30 w-full h-full object-cover pointer-events-none"></canvas>
 
             <!-- Finestra interattiva stile ASSISTENTE NOVA (sostituisce il rettangolo sul canvas) -->
             <div id="nova-window" class="absolute z-20 rounded-2xl border border-slate-500/45 bg-slate-950/78 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden select-none transition-shadow duration-150" style="left: 34%; top: 14%; width: 320px; transform-origin: top left;">
@@ -1143,6 +1143,7 @@
         { id: "btn-close", el: els.novaCloseBtn, baseBorder: "rgba(71,85,105,0.6)", baseBg: "rgba(30,41,59,0.7)", isButton: true },
         { id: "btn-open-msg", el: els.novaOpenMsgBtn, baseBorder: "rgba(148,163,184,0.5)", baseBg: "rgba(30,41,59,0.75)", isButton: true },
         { id: "btn-send", el: els.novaSendBtn, baseBorder: "rgba(125,211,252,0.6)", baseBg: "rgb(56,189,248)", isButton: true },
+        { id: "input-field", el: els.novaInput, baseBorder: "rgba(71,85,105,0.6)", baseBg: "rgba(15,23,42,0.8)", isButton: true },
       ];
 
       els.novaChips?.forEach((chip, idx) => {
@@ -1397,6 +1398,10 @@
 
       if (virtualKeyboard.typedText.length > 48) {
         virtualKeyboard.typedText = virtualKeyboard.typedText.slice(-48);
+      }
+
+      if (els.novaInput) {
+        els.novaInput.value = virtualKeyboard.typedText;
       }
 
       virtualKeyboard.lastKeyPress = { key: label, time: now };
@@ -1903,28 +1908,30 @@
       if (!text) return;
       addNovaMessage(text, true);
       els.novaInput.value = "";
+      virtualKeyboard.typedText = "";
       replyAsNova(text);
     });
 
-    els.novaChips?.forEach((chip) => {
-      chip.addEventListener("click", () => {
-        const text = chip.textContent?.trim();
-        if (!text) return;
-        addNovaMessage(text, true);
-        replyAsNova(text);
-      });
-    });
+    function openVirtualKeyboardForInput() {
+      if (!virtualKeyboard.enabled) {
+        virtualKeyboard.enabled = true;
+        if (els.keyboardToggleLabel) {
+          els.keyboardToggleLabel.textContent = "Tastiera: ON";
+        }
+        appendLog("Tastiera virtuale aperta da 'Chiedi qualcosa a NOVA'.");
+      }
+      if (els.novaInput) {
+        virtualKeyboard.typedText = els.novaInput.value;
+      }
+      if (activeStaticMode && lastStaticLandmarks) {
+        drawHandLandmarks({ landmarks: lastStaticLandmarks });
+      }
+    }
 
-    els.novaOpenMsgBtn?.addEventListener("click", () => {
-      addNovaMessage("Marta: «Ciao! Ci vediamo tra 10 minuti vicino alla stazione?»", false);
-    });
-
-    els.novaMinBtn?.addEventListener("click", () => {
-      els.novaBody?.classList.toggle("hidden");
-    });
+    els.novaInput?.addEventListener("click", openVirtualKeyboardForInput);
+    els.novaInput?.addEventListener("focus", openVirtualKeyboardForInput);
 
     els.novaMaxBtn?.addEventListener("click", () => {
-      els.novaBody?.classList.remove("hidden");
       pinchRect.w = 0.42;
       pinchRect.h = 0.56;
       drawPinchRectangle(ctx, els.canvas.width, els.canvas.height);
